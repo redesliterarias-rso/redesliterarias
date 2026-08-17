@@ -7,24 +7,38 @@
     
     <!-- Servidores ultrarrápidos e estáveis (Cloudflare) -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/17.0.2/umd/react.production.min.js"></script>
     <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/17.0.2/umd/react-dom.production.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.22.20/babel.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 
-    <!-- Firebase Compat SDK (Máxima estabilidade para celulares de todas as gerações) -->
+    <!-- Firebase Compat SDK -->
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
 
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: { 
+                        brand: { blue: '#003b49', yellow: '#f8b417', dark: '#001f27' } 
+                    },
+                    fontFamily: { sans: ['Inter', 'sans-serif'] }
+                }
+            }
+        }
+    </script>
+
     <style>
-        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; }
-        .bg-brand-blue { background-color: #003b49; }
-        .text-brand-blue { color: #003b49; }
-        .bg-brand-yellow { background-color: #f8b417; }
-        .text-brand-yellow { color: #f8b417; }
+        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; overflow-x: hidden; }
         .hide-scroll::-webkit-scrollbar { display: none; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px;}
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        
+        /* Efeito de Rede de Pesca (Fundo) */
+        canvas#netCanvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; background: linear-gradient(135deg, #003b49 0%, #001f27 100%); }
     </style>
 
     <!-- Escudo Anti-Tela Branca Global -->
@@ -51,7 +65,7 @@
     <script type="text/babel" data-presets="react">
         const { useState, useEffect, useRef } = React;
 
-        // Chaves Oficiais do Banco de Dados Firebase (100% Corretas)
+        // Chaves Oficiais do Banco de Dados Firebase
         const firebaseConfig = {
             apiKey: "AIzaSyBjGF-lwJt1Lk7zlEZou42zQRiUOfPlh24",
             authDomain: "redes-literarias-rso.firebaseapp.com",
@@ -78,11 +92,10 @@
             firebaseInitError = error.message;
         }
 
-        // Tradutor Universal de Status (compatibiliza dados velhos em inglês e novos em português)
         const tStatus = (s) => {
             if(!s) return 'Pendente';
             const map = {
-                'pending': 'Agendado',
+                'pending': 'Agendado/Pendente',
                 'approved': 'Aprovado',
                 'active': 'Lendo na Biblioteca',
                 'blocked': 'Bloqueado',
@@ -97,8 +110,83 @@
 
         const tType = (t) => {
             if(!t) return '';
-            const map = { 'book': 'Livro', 'summary': 'Resumo', 'event': 'Evento', 'checkin': 'Presença', 'infraction': 'Punição' };
+            const map = { 'book': 'Livro', 'summary': 'Resumo', 'event': 'Evento', 'checkin': 'Presença', 'infraction': 'Ajuste de Pontos' };
             return map[t.toLowerCase()] || t;
+        };
+
+        const getGPS = () => new Promise((resolve) => {
+            if (!navigator.geolocation) return resolve('GPS Indisponível neste navegador');
+            navigator.geolocation.getCurrentPosition(
+                pos => resolve(`https://maps.google.com/?q=${pos.coords.latitude},${pos.coords.longitude}`),
+                err => resolve('GPS Negado ou Falha na Conexão')
+            );
+        });
+
+        // Efeito de Fundo - Rede de Pesca (Fishing Net)
+        const FishingNetBackground = () => {
+            useEffect(() => {
+                const canvas = document.getElementById('netCanvas');
+                if(!canvas) return;
+                const ctx = canvas.getContext('2d');
+                let particles = [];
+                const numParticles = window.innerWidth < 768 ? 50 : 100;
+                
+                const resize = () => { canvas.width = window.innerWidth; canvas.height = window.innerHeight; };
+                window.addEventListener('resize', resize);
+                resize();
+                
+                class Particle {
+                    constructor() {
+                        // Rede sendo lançada a partir da base
+                        this.x = Math.random() * canvas.width;
+                        this.y = (Math.random() * canvas.height * 0.5) + (canvas.height * 0.5); 
+                        this.vx = (Math.random() - 0.5) * 0.8;
+                        this.vy = (Math.random() - 0.8) * 0.8; // Tendência para cima
+                        this.radius = Math.random() * 2 + 1;
+                    }
+                    update() {
+                        this.x += this.vx; this.y += this.vy;
+                        // Movimento suave de onda simulando a água/rede
+                        this.vx += Math.sin(this.y * 0.01) * 0.01;
+                        if (this.x < 0 || this.x > canvas.width) this.vx = -this.vx;
+                        if (this.y < 0) { this.y = canvas.height; this.vy = (Math.random() - 0.8) * 0.8; }
+                        if (this.y > canvas.height) this.vy = -this.vy;
+                    }
+                    draw() {
+                        ctx.beginPath(); 
+                        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                        ctx.fillStyle = '#f8b417'; 
+                        ctx.fill();
+                    }
+                }
+                
+                for (let i = 0; i < numParticles; i++) particles.push(new Particle());
+                
+                const animate = () => {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    for (let i = 0; i < particles.length; i++) {
+                        particles[i].update(); 
+                        particles[i].draw();
+                        for (let j = i + 1; j < particles.length; j++) {
+                            const dx = particles[i].x - particles[j].x;
+                            const dy = particles[i].y - particles[j].y;
+                            const dist = Math.sqrt(dx * dx + dy * dy);
+                            if (dist < 120) {
+                                ctx.beginPath(); 
+                                ctx.moveTo(particles[i].x, particles[i].y); 
+                                ctx.lineTo(particles[j].x, particles[j].y);
+                                ctx.strokeStyle = `rgba(255, 255, 255, ${0.3 - dist/400})`; 
+                                ctx.lineWidth = 0.8; 
+                                ctx.stroke();
+                            }
+                        }
+                    }
+                    requestAnimationFrame(animate);
+                };
+                animate();
+                return () => window.removeEventListener('resize', resize);
+            }, []);
+            return <canvas id="netCanvas"></canvas>;
         };
 
         class ErrorBoundary extends React.Component {
@@ -145,9 +233,7 @@
                 }
 
                 const unsubscribeUsers = db.collection("users").onSnapshot(snapshot => {
-                    const usersData = snapshot.docs.map(doc => {
-                        return { dbId: doc.id, ...doc.data() };
-                    });
+                    const usersData = snapshot.docs.map(doc => ({ dbId: doc.id, ...doc.data() }));
                     setUsers(usersData);
                 }, err => {
                     console.error("Erro users:", err);
@@ -156,9 +242,7 @@
                 });
 
                 const unsubscribeActivities = db.collection("activities").onSnapshot(snapshot => {
-                    const actData = snapshot.docs.map(doc => {
-                        return { dbId: doc.id, ...doc.data() };
-                    });
+                    const actData = snapshot.docs.map(doc => ({ dbId: doc.id, ...doc.data() }));
                     setActivities(actData);
                     setLoading(false);
                 }, err => {
@@ -177,34 +261,17 @@
                 <div className="min-h-screen flex flex-col items-center justify-center bg-red-50 p-6 text-center font-sans">
                     <i className="fas fa-database text-red-500 text-6xl mb-4"></i>
                     <h1 className="text-2xl font-black text-red-800 mb-2">Conexão Bloqueada</h1>
-                    <p className="text-red-700 font-bold mb-4">As Regras de Segurança do Firebase expiraram após 30 dias.</p>
-                    <div className="bg-white p-6 rounded-xl border-2 border-red-200 text-left w-full max-w-lg shadow-lg">
-                        <p className="font-black text-gray-800 mb-3 text-lg">Para resolver agora e não perder nenhum dado:</p>
-                        <ol className="list-decimal pl-5 space-y-2 text-gray-700 font-medium">
-                            <li>Acesse o <a href="https://console.firebase.google.com" target="_blank" className="text-blue-600 underline">Console do Firebase</a></li>
-                            <li>Clique no seu projeto <strong>redes-literarias-rso</strong></li>
-                            <li>No menu esquerdo, clique em <strong>Firestore Database</strong></li>
-                            <li>Clique na aba <strong>Regras (Rules)</strong> na parte superior</li>
-                            <li>Apague o que está lá e cole este código exato:
-                                <div className="bg-gray-100 p-3 rounded-lg text-sm font-mono mt-2 mb-2 border border-gray-300">
-                                    rules_version = '2';<br/>
-                                    service cloud.firestore &#123;<br/>
-                                    &nbsp;&nbsp;match /databases/&#123;database&#125;/documents &#123;<br/>
-                                    &nbsp;&nbsp;&nbsp;&nbsp;match /&#123;document=**&#125; &#123;<br/>
-                                    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;allow read, write: if true;<br/>
-                                    &nbsp;&nbsp;&nbsp;&nbsp;&#125;<br/>
-                                    &nbsp;&nbsp;&#125;<br/>
-                                    &#125;
-                                </div>
-                            </li>
-                            <li>Clique no botão azul <strong>Publicar (Publish)</strong></li>
-                        </ol>
-                        <button onClick={() => window.location.reload()} className="w-full mt-6 bg-red-600 text-white font-black py-4 rounded-xl hover:bg-red-700 shadow-md">Já publiquei! Recarregar Sistema.</button>
-                    </div>
+                    <p className="text-red-700 font-bold mb-4">Falha ao ler o banco de dados.</p>
+                    <button onClick={() => window.location.reload()} className="w-full max-w-md bg-red-600 text-white font-black py-4 rounded-xl hover:bg-red-700 shadow-md">Tentar Novamente</button>
                 </div>
             );
 
-            if (loading) return <div className="min-h-screen flex flex-col items-center justify-center bg-brand-blue text-white font-bold text-xl"><i className="fas fa-spinner fa-spin text-4xl mb-4 text-brand-yellow"></i> Conectando à nuvem de forma segura...</div>;
+            if (loading) return (
+                <div className="min-h-screen flex flex-col items-center justify-center bg-brand-blue text-white font-bold text-xl">
+                    <i className="fas fa-spinner fa-spin text-4xl mb-4 text-brand-yellow"></i> 
+                    Conectando ao Cofre de Dados da Biblioteca...
+                </div>
+            );
 
             if (view === 'login') return <LoginScreen setView={setView} users={users} setCurrentUser={setCurrentUser} />;
             if (view === 'register') return <RegisterScreen setView={setView} db={db} />;
@@ -221,8 +288,8 @@
             const [password, setPassword] = useState('');
             const [msg, setMsg] = useState('');
             
-            // PRAZO OFICIAL DAS INSCRIÇÕES: 31 DE JULHO DE 2026
-            const deadline = new Date(2026, 6, 31, 23, 59, 59); // Mês 6 = Julho
+            // Prazo Estendido: 20 de Agosto de 2026
+            const deadline = new Date('2026-08-20T16:52:00');
             const now = new Date();
             const isOpen = now.getTime() <= deadline.getTime();
 
@@ -251,44 +318,45 @@
             };
 
             return (
-                <div className="min-h-screen flex flex-col items-center justify-center p-4 bg-brand-yellow">
-                    <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border border-gray-200">
-                        <div className="p-8 bg-brand-blue text-white text-center rounded-b-[40px] shadow-sm">
-                            <div className="w-24 h-24 mx-auto bg-white rounded-full flex items-center justify-center mb-4 p-2 shadow-lg border-4 border-brand-yellow">
-                                <i className="fas fa-book-reader text-brand-blue text-4xl"></i>
+                <div className="min-h-screen flex flex-col items-center justify-center p-4 relative">
+                    <FishingNetBackground />
+                    <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border border-gray-200 z-10">
+                        <div className="p-8 bg-white text-center shadow-sm relative">
+                            <div className="w-32 h-32 mx-auto bg-white rounded-full flex items-center justify-center mb-4 p-2 shadow-lg border-4 border-brand-yellow">
+                                <img src="Redes literárias_Biblioteca (1).png" alt="Logo" className="w-full h-full object-contain rounded-full" onError={(e) => { e.target.onerror = null; e.target.parentElement.innerHTML = '<i class="fas fa-book-reader text-brand-blue text-4xl"></i>'; }} />
                             </div>
-                            <h1 className="text-2xl font-black">Desafio Redes Literárias</h1>
-                            <p className="text-sm mt-1 text-gray-300 font-bold">Biblioteca Délio Ledoux</p>
+                            <h1 className="text-2xl font-black text-brand-blue">Desafio Redes Literárias</h1>
+                            <p className="text-sm mt-1 text-gray-500 font-bold uppercase tracking-wider">Biblioteca Délio Ledoux</p>
                         </div>
                         
-                        <div className="flex border-b border-gray-200 bg-gray-50">
-                            <button className={`flex-1 py-4 font-black text-sm transition ${mode === 'user' ? 'text-brand-blue border-b-4 border-brand-blue bg-white' : 'text-gray-400'}`} onClick={() => { setMode('user'); setMsg(''); }}>SOU LEITOR</button>
-                            <button className={`flex-1 py-4 font-black text-sm transition ${mode === 'admin' ? 'text-brand-blue border-b-4 border-brand-blue bg-white' : 'text-gray-400'}`} onClick={() => { setMode('admin'); setMsg(''); }}>ADMINISTRADOR</button>
+                        <div className="flex border-t border-b border-gray-200 bg-gray-50">
+                            <button className={`flex-1 py-4 font-black text-sm transition ${mode === 'user' ? 'text-brand-blue border-b-4 border-brand-blue bg-white' : 'text-gray-400'}`} onClick={() => { setMode('user'); setMsg(''); }}>LEITOR</button>
+                            <button className={`flex-1 py-4 font-black text-sm transition ${mode === 'admin' ? 'text-brand-blue border-b-4 border-brand-blue bg-white' : 'text-gray-400'}`} onClick={() => { setMode('admin'); setMsg(''); }}>ADMIN</button>
                         </div>
 
-                        <div className="p-8">
+                        <div className="p-8 bg-white">
                             {msg && <div className="mb-6 p-4 bg-red-100 text-red-700 rounded-xl text-sm font-bold text-center border border-red-200 shadow-sm"><i className="fas fa-exclamation-triangle mr-2"></i> {msg}</div>}
                             
                             <form onSubmit={handleLogin} className="space-y-4">
                                 {mode === 'user' ? (
                                     <div>
-                                        <label className="block text-sm font-bold text-gray-700 mb-2">CPF ou Nº de Registro</label>
-                                        <input type="text" value={loginData} onChange={e => setLoginData(e.target.value)} className="w-full p-4 bg-gray-50 border-2 rounded-xl focus:border-brand-blue outline-none transition font-bold" placeholder="Digite aqui..." required />
+                                        <label className="block text-xs font-bold text-gray-700 mb-2 uppercase">CPF ou Nº de Registro</label>
+                                        <input type="text" value={loginData} onChange={e => setLoginData(e.target.value)} className="w-full p-4 bg-gray-50 border-2 rounded-xl focus:border-brand-blue outline-none transition font-bold" placeholder="Ex: RSO-123456" required />
                                     </div>
                                 ) : (
                                     <>
                                         <div>
-                                            <label className="block text-sm font-bold text-gray-700 mb-2">E-mail Administrativo</label>
+                                            <label className="block text-xs font-bold text-gray-700 mb-2 uppercase">E-mail Administrativo</label>
                                             <input type="email" value={email} onChange={e => setEmail(e.target.value)} className="w-full p-4 bg-gray-50 border-2 rounded-xl focus:border-brand-blue outline-none transition font-bold" required />
                                         </div>
                                         <div>
-                                            <label className="block text-sm font-bold text-gray-700 mb-2">Senha</label>
+                                            <label className="block text-xs font-bold text-gray-700 mb-2 uppercase">Senha</label>
                                             <input type="password" value={password} onChange={e => setPassword(e.target.value)} className="w-full p-4 bg-gray-50 border-2 rounded-xl focus:border-brand-blue outline-none transition font-bold" required />
                                         </div>
                                     </>
                                 )}
-                                <button type="submit" className="w-full bg-brand-blue text-white font-black py-4 rounded-xl hover:bg-opacity-90 shadow-lg transform active:scale-95 transition text-lg mt-2">
-                                    ENTRAR NO SISTEMA
+                                <button type="submit" className="w-full bg-brand-dark text-white font-black py-4 rounded-xl hover:bg-opacity-90 shadow-lg transform active:scale-95 transition text-lg mt-2 flex items-center justify-center gap-2">
+                                    ENTRAR NO PAINEL <i className="fas fa-arrow-right"></i>
                                 </button>
                             </form>
 
@@ -297,13 +365,13 @@
                                     {isOpen ? (
                                         <>
                                             <p className="text-sm font-bold text-gray-500 mb-3">Ainda não participa do desafio?</p>
-                                            <button onClick={() => setView('register')} type="button" className="w-full bg-brand-yellow text-brand-blue font-black py-4 rounded-xl hover:bg-yellow-500 shadow-md transform active:scale-95 transition text-lg">
-                                                FAZER INSCRIÇÃO AGORA
+                                            <button onClick={() => setView('register')} type="button" className="w-full bg-brand-yellow text-brand-dark font-black py-4 rounded-xl hover:bg-yellow-500 shadow-md transform active:scale-95 transition text-lg">
+                                                NOVA INSCRIÇÃO
                                             </button>
                                         </>
                                     ) : (
                                         <div className="bg-red-50 text-red-800 p-4 rounded-xl font-bold shadow-sm border border-red-200">
-                                            <i className="fas fa-lock mr-2"></i> As inscrições foram encerradas!
+                                            <i className="fas fa-lock mr-2"></i> Inscrições Encerradas!
                                         </div>
                                     )}
                                 </div>
@@ -320,11 +388,29 @@
             const [msg, setMsg] = useState('');
             const [loading, setLoading] = useState(false);
             const [successData, setSuccessData] = useState(null);
+            const [timeLeft, setTimeLeft] = useState('');
             
-            const deadline = new Date(2026, 6, 31, 23, 59, 59);
-            const now = new Date();
+            const deadline = new Date('2026-08-20T16:52:00').getTime();
+
+            useEffect(() => {
+                const timer = setInterval(() => {
+                    const now = new Date().getTime();
+                    const distance = deadline - now;
+                    if (distance < 0) { 
+                        clearInterval(timer); 
+                        setTimeLeft('Encerrado'); 
+                        return; 
+                    }
+                    const d = Math.floor(distance / (1000 * 60 * 60 * 24));
+                    const h = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                    const m = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+                    const s = Math.floor((distance % (1000 * 60)) / 1000);
+                    setTimeLeft(`${d}d ${h}h ${m}m ${s}s`);
+                }, 1000);
+                return () => clearInterval(timer);
+            }, []);
             
-            if (now.getTime() > deadline.getTime()) {
+            if (timeLeft === 'Encerrado') {
                 return (
                     <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
                         <div className="bg-white p-8 rounded-3xl shadow-xl max-w-md text-center border-t-8 border-red-500">
@@ -336,7 +422,6 @@
                 );
             }
 
-            // O Compressor Mágico de Imagens
             const handleImage = (e) => {
                 const file = e.target.files[0];
                 if (file) {
@@ -349,32 +434,16 @@
                         const img = new Image();
                         img.onload = () => {
                             const canvas = document.createElement('canvas');
-                            const MAX_WIDTH = 500; 
-                            const MAX_HEIGHT = 500;
-                            let width = img.width;
-                            let height = img.height;
-                            
-                            if (width > height) {
-                                if (width > MAX_WIDTH) {
-                                    height = Math.round(height *= MAX_WIDTH / width);
-                                    width = MAX_WIDTH;
-                                }
-                            } else {
-                                if (height > MAX_HEIGHT) {
-                                    width = Math.round(width *= MAX_HEIGHT / height);
-                                    height = MAX_HEIGHT;
-                                }
-                            }
-                            
-                            canvas.width = width;
-                            canvas.height = height;
+                            const MAX_WIDTH = 500; const MAX_HEIGHT = 500;
+                            let width = img.width; let height = img.height;
+                            if (width > height) { if (width > MAX_WIDTH) { height = Math.round(height *= MAX_WIDTH / width); width = MAX_WIDTH; } } 
+                            else { if (height > MAX_HEIGHT) { width = Math.round(width *= MAX_HEIGHT / height); height = MAX_HEIGHT; } }
+                            canvas.width = width; canvas.height = height;
                             const ctx = canvas.getContext('2d');
                             ctx.drawImage(img, 0, 0, width, height);
-                            
-                            const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
-                            setFoto(dataUrl);
+                            setFoto(canvas.toDataURL('image/jpeg', 0.7));
                         };
-                        img.onerror = () => setMsg('Erro ao ler a imagem da câmera.');
+                        img.onerror = () => setMsg('Erro ao ler a imagem.');
                         img.src = event.target.result;
                     };
                     reader.readAsDataURL(file);
@@ -384,50 +453,25 @@
             const handleSubmit = (e) => {
                 e.preventDefault();
                 setMsg('');
-                
                 const parts = form.nascimento.split('-');
-                if(parts.length !== 3) {
-                    setMsg('Formato de data inválido.'); return;
-                }
+                if(parts.length !== 3) return setMsg('Formato de data inválido.');
                 const nasc = new Date(parts[0], parts[1]-1, parts[2]);
                 const today = new Date();
                 let age = today.getFullYear() - nasc.getFullYear();
                 const m = today.getMonth() - nasc.getMonth();
-                if (m < 0 || (m === 0 && today.getDate() < nasc.getDate())) {
-                    age--;
-                }
+                if (m < 0 || (m === 0 && today.getDate() < nasc.getDate())) age--;
                 
-                if (age < 11) {
-                    setMsg('É necessário ter 11 anos completos para participar.');
-                    return;
-                }
-                if (age < 18 && (!form.respNome || !form.respDoc || !form.respTel)) {
-                    setMsg('Menores de 18 anos precisam preencher os dados do responsável.');
-                    return;
-                }
-                if (!foto) {
-                    setMsg('Por favor, adicione uma foto para sua carteirinha.');
-                    return;
-                }
+                if (age < 11) return setMsg('É necessário ter 11 anos completos para participar.');
+                if (age < 18 && (!form.respNome || !form.respDoc || !form.respTel)) return setMsg('Menores de 18 anos precisam preencher os dados do responsável.');
+                if (!foto) return setMsg('Por favor, adicione uma foto para sua carteirinha.');
 
                 setLoading(true);
-                const num = Math.floor(100000 + Math.random() * 900000);
-                const registro = `RSO-${num}`;
+                const registro = `RSO-${Math.floor(100000 + Math.random() * 900000)}`;
 
                 db.collection("users").add({
-                    ...form,
-                    foto,
-                    idade: age,
-                    registro,
-                    status: 'active',
-                    createdAt: new Date().toISOString()
-                }).then(() => {
-                    setSuccessData(registro);
-                }).catch(err => {
-                    console.error(err);
-                    setMsg('Erro de conexão ao salvar. A foto pode estar muito pesada ou a internet caiu.');
-                    setLoading(false);
-                });
+                    ...form, foto, idade: age, registro, status: 'active', createdAt: new Date().toISOString()
+                }).then(() => setSuccessData(registro))
+                  .catch(err => { console.error(err); setMsg('Erro ao salvar.'); setLoading(false); });
             };
 
             if (successData) {
@@ -437,24 +481,25 @@
                             <i className="fas fa-check-circle text-6xl text-green-500 mb-4"></i>
                             <h2 className="text-2xl font-black text-gray-800 mb-4">Inscrição de Sucesso!</h2>
                             <p className="text-gray-600 font-medium mb-4">Anote agora mesmo o seu número de registro oficial:</p>
-                            <div className="bg-green-50 border border-green-200 text-green-800 text-3xl font-black py-4 rounded-xl mb-6 shadow-inner">
-                                {successData}
-                            </div>
-                            <p className="text-sm text-gray-500 mb-6 font-bold">Você usará este número para fazer login e baixar sua carteirinha.</p>
-                            <button onClick={() => setView('login')} className="w-full bg-brand-blue text-white font-black py-4 rounded-xl hover:bg-opacity-90 shadow-lg text-lg">
-                                ACESSAR MEU PAINEL AGORA
-                            </button>
+                            <div className="bg-green-50 border border-green-200 text-green-800 text-3xl font-black py-4 rounded-xl mb-6 shadow-inner">{successData}</div>
+                            <button onClick={() => setView('login')} className="w-full bg-brand-blue text-white font-black py-4 rounded-xl hover:bg-opacity-90 shadow-lg text-lg">ACESSAR MEU PAINEL AGORA</button>
                         </div>
                     </div>
                 )
             }
 
             return (
-                <div className="min-h-screen bg-gray-100 p-4 py-8">
-                    <div className="max-w-2xl mx-auto bg-white rounded-3xl shadow-xl p-8 border-t-8 border-brand-yellow">
-                        <button onClick={() => setView('login')} className="text-gray-500 font-black mb-6 hover:text-brand-blue"><i className="fas fa-arrow-left mr-2"></i> Voltar ao Início</button>
-                        <h2 className="text-3xl font-black text-brand-blue mb-8">Inscrição no Desafio</h2>
+                <div className="min-h-screen bg-gray-100 p-4 py-8 relative">
+                    <FishingNetBackground />
+                    <div className="max-w-2xl mx-auto bg-white rounded-3xl shadow-2xl p-6 md:p-8 border-t-8 border-brand-yellow relative z-10">
+                        <div className="flex justify-between items-center mb-6">
+                            <button onClick={() => setView('login')} className="text-gray-500 font-black hover:text-brand-blue bg-gray-100 px-4 py-2 rounded-lg"><i className="fas fa-arrow-left mr-2"></i> Voltar</button>
+                            <div className="bg-orange-100 text-orange-800 px-4 py-2 rounded-lg font-bold text-sm shadow-sm border border-orange-200">
+                                <i className="fas fa-clock mr-2"></i> Restam: {timeLeft}
+                            </div>
+                        </div>
                         
+                        <h2 className="text-3xl font-black text-brand-blue mb-8 text-center">Inscrição no Desafio</h2>
                         {msg && <div className="mb-6 p-4 bg-red-100 text-red-700 rounded-xl font-bold border-l-4 border-red-500 shadow-sm">{msg}</div>}
                         
                         <form onSubmit={handleSubmit} className="space-y-6">
@@ -462,65 +507,34 @@
                                 {foto ? (
                                     <img src={foto} className="w-32 h-32 mx-auto rounded-full object-cover border-4 border-brand-yellow shadow-lg" />
                                 ) : (
-                                    <div className="w-32 h-32 mx-auto rounded-full bg-gray-200 flex items-center justify-center text-gray-400 mb-4"><i className="fas fa-user-circle text-6xl"></i></div>
+                                    <div className="w-32 h-32 mx-auto rounded-full bg-white flex items-center justify-center text-gray-300 mb-4 border border-gray-200 shadow-inner"><i className="fas fa-user-circle text-6xl"></i></div>
                                 )}
-                                
                                 <div className="flex flex-col sm:flex-row gap-3 justify-center mt-6">
                                     <label className="bg-brand-blue text-white font-black py-3 px-6 rounded-xl cursor-pointer hover:bg-opacity-90 shadow-md">
-                                        <i className="fas fa-camera mr-2"></i> Tirar Foto 
-                                        <input type="file" accept="image/*" capture="user" onChange={handleImage} className="hidden" />
-                                    </label>
-                                    <label className="bg-gray-200 text-gray-700 font-black py-3 px-6 rounded-xl cursor-pointer hover:bg-gray-300 shadow-md">
-                                        <i className="fas fa-upload mr-2"></i> Enviar Arquivo
-                                        <input type="file" accept="image/*" onChange={handleImage} className="hidden" />
+                                        <i className="fas fa-camera mr-2"></i> Anexar Foto <input type="file" accept="image/*" capture="user" onChange={handleImage} className="hidden" />
                                     </label>
                                 </div>
-                                <p className="text-xs text-gray-500 mt-4 font-bold uppercase tracking-wider">A foto será impressa na sua Carteirinha Oficial</p>
                             </div>
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div className="md:col-span-2">
-                                    <label className="block text-sm font-bold text-gray-700 mb-2">Nome Completo</label>
-                                    <input type="text" required value={form.nome} onChange={e => setForm({...form, nome: e.target.value})} className="w-full p-4 bg-gray-50 border-2 rounded-xl outline-none focus:border-brand-blue font-bold" />
-                                </div>
-                                <div>
-                                    <label className="block text-sm font-bold text-gray-700 mb-2">Data de Nascimento</label>
-                                    <input type="date" required value={form.nascimento} onChange={e => setForm({...form, nascimento: e.target.value})} className="w-full p-4 bg-gray-50 border-2 rounded-xl outline-none focus:border-brand-blue font-bold" />
-                                </div>
-                                <div>
-                                    <label className="block text-sm font-bold text-gray-700 mb-2">CPF ou RG</label>
-                                    <input type="text" required value={form.documento} onChange={e => setForm({...form, documento: e.target.value})} className="w-full p-4 bg-gray-50 border-2 rounded-xl outline-none focus:border-brand-blue font-bold" />
-                                </div>
-                                <div className="md:col-span-2">
-                                    <label className="block text-sm font-bold text-gray-700 mb-2">Endereço Completo</label>
-                                    <input type="text" required value={form.endereco} onChange={e => setForm({...form, endereco: e.target.value})} className="w-full p-4 bg-gray-50 border-2 rounded-xl outline-none focus:border-brand-blue font-bold" />
-                                </div>
-                                <div className="md:col-span-2">
-                                    <label className="block text-sm font-bold text-gray-700 mb-2">Telefone / WhatsApp</label>
-                                    <input type="text" required value={form.telefone} onChange={e => setForm({...form, telefone: e.target.value})} className="w-full p-4 bg-gray-50 border-2 rounded-xl outline-none focus:border-brand-blue font-bold" />
-                                </div>
+                                <div className="md:col-span-2"><label className="block text-xs font-bold text-gray-700 mb-2 uppercase">Nome Completo</label><input type="text" required value={form.nome} onChange={e => setForm({...form, nome: e.target.value})} className="w-full p-4 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-brand-blue font-bold" /></div>
+                                <div><label className="block text-xs font-bold text-gray-700 mb-2 uppercase">Data de Nascimento</label><input type="date" required value={form.nascimento} onChange={e => setForm({...form, nascimento: e.target.value})} className="w-full p-4 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-brand-blue font-bold" /></div>
+                                <div><label className="block text-xs font-bold text-gray-700 mb-2 uppercase">CPF ou RG</label><input type="text" required value={form.documento} onChange={e => setForm({...form, documento: e.target.value})} className="w-full p-4 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-brand-blue font-bold" /></div>
+                                <div className="md:col-span-2"><label className="block text-xs font-bold text-gray-700 mb-2 uppercase">Endereço Completo</label><input type="text" required value={form.endereco} onChange={e => setForm({...form, endereco: e.target.value})} className="w-full p-4 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-brand-blue font-bold" /></div>
+                                <div className="md:col-span-2"><label className="block text-xs font-bold text-gray-700 mb-2 uppercase">Telefone / WhatsApp</label><input type="text" required value={form.telefone} onChange={e => setForm({...form, telefone: e.target.value})} className="w-full p-4 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-brand-blue font-bold" /></div>
                             </div>
 
-                            <div className="bg-yellow-50 p-6 rounded-2xl border-2 border-yellow-200 shadow-sm">
-                                <h3 className="font-black text-yellow-800 mb-4 text-lg"><i className="fas fa-exclamation-circle mr-2"></i>Para Menores de 18 Anos (Obrigatório)</h3>
+                            <div className="bg-yellow-50 p-6 rounded-2xl border border-yellow-300 shadow-sm">
+                                <h3 className="font-black text-yellow-900 mb-4 text-sm uppercase"><i className="fas fa-exclamation-circle mr-2"></i>Responsável (Menores de 18 Anos)</h3>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    <div className="md:col-span-2">
-                                        <label className="block text-sm font-bold text-yellow-800 mb-2">Nome do Responsável</label>
-                                        <input type="text" value={form.respNome} onChange={e => setForm({...form, respNome: e.target.value})} className="w-full p-4 bg-white border-2 border-yellow-100 rounded-xl outline-none font-bold focus:border-yellow-400" />
-                                    </div>
-                                    <div>
-                                        <label className="block text-sm font-bold text-yellow-800 mb-2">CPF do Responsável</label>
-                                        <input type="text" value={form.respDoc} onChange={e => setForm({...form, respDoc: e.target.value})} className="w-full p-4 bg-white border-2 border-yellow-100 rounded-xl outline-none font-bold focus:border-yellow-400" />
-                                    </div>
-                                    <div>
-                                        <label className="block text-sm font-bold text-yellow-800 mb-2">Telefone do Responsável</label>
-                                        <input type="text" value={form.respTel} onChange={e => setForm({...form, respTel: e.target.value})} className="w-full p-4 bg-white border-2 border-yellow-100 rounded-xl outline-none font-bold focus:border-yellow-400" />
-                                    </div>
+                                    <div className="md:col-span-2"><input type="text" placeholder="Nome do Responsável" value={form.respNome} onChange={e => setForm({...form, respNome: e.target.value})} className="w-full p-4 bg-white border border-yellow-200 rounded-xl outline-none font-bold focus:border-yellow-400" /></div>
+                                    <div><input type="text" placeholder="CPF" value={form.respDoc} onChange={e => setForm({...form, respDoc: e.target.value})} className="w-full p-4 bg-white border border-yellow-200 rounded-xl outline-none font-bold focus:border-yellow-400" /></div>
+                                    <div><input type="text" placeholder="Telefone" value={form.respTel} onChange={e => setForm({...form, respTel: e.target.value})} className="w-full p-4 bg-white border border-yellow-200 rounded-xl outline-none font-bold focus:border-yellow-400" /></div>
                                 </div>
                             </div>
 
-                            <button type="submit" disabled={loading} className="w-full bg-brand-yellow text-brand-blue font-black text-xl py-5 rounded-xl shadow-lg hover:bg-yellow-500 transition disabled:opacity-50">
-                                {loading ? 'SALVANDO DADOS...' : 'CONCLUIR INSCRIÇÃO'}
+                            <button type="submit" disabled={loading} className="w-full bg-brand-yellow text-brand-dark font-black text-xl py-5 rounded-xl shadow-lg hover:bg-yellow-500 transition disabled:opacity-50 mt-4">
+                                {loading ? 'SALVANDO...' : 'CONCLUIR INSCRIÇÃO'}
                             </button>
                         </form>
                     </div>
@@ -533,30 +547,33 @@
             const [msg, setMsg] = useState({ text: '', type: '' });
             const [bookForm, setBookForm] = useState({ titulo: '', autor: '', ano: '', avaliacao: 5 });
             const [scheduleData, setScheduleData] = useState({ bookId: '', date: '', time: '' });
+            const [eventName, setEventName] = useState('');
             const [checkinLoading, setCheckinLoading] = useState(false);
             const cardRef = useRef(null);
 
             const userActs = activities.filter(a => a.userId === user.dbId);
             const myBooks = userActs.filter(a => a.type === 'book');
-            const activeCheckin = userActs.find(a => a.type === 'checkin' && (a.status === 'active' || a.status === 'Em Andamento' || a.status === 'Lendo na Biblioteca'));
+            const activeCheckin = userActs.find(a => a.type === 'checkin' && (a.status === 'active' || a.status === 'Em Andamento' || a.status === 'Lendo na Biblioteca' || a.status === 'pending'));
             
-            // Calculadora Matemática Absoluta de Pontos
+            // Calculadora Matemática
             const totalPoints = userActs.reduce((sum, act) => {
-                // Livros que ainda não tem o resumo aprovado garantem 10 pontos de imediato
-                if (act.type === 'book' && (act.status === 'Lendo' || act.status === 'Lido' || act.status === 'Agendado' || act.status === 'pending')) {
-                    return sum + 10;
-                }
-                // Atividades aprovadas (check-ins, eventos) e Resumos Aprovados (que já valem 60 pontos juntos)
-                if (act.status === 'approved' || act.status === 'Resumo Aprovado') {
-                    return sum + (Number(act.points) || 0);
-                }
+                if (act.type === 'book' && (act.status === 'Lendo' || act.status === 'Lido' || act.status === 'Agendado' || act.status === 'pending')) return sum + 10;
+                if (act.status === 'approved' || act.status === 'Resumo Aprovado') return sum + (Number(act.points) || 0);
+                if (act.type === 'infraction') return sum + (Number(act.points) || 0); // Ajuste
                 return sum;
             }, 0);
 
-            const showMsg = (text, type = 'success') => {
-                setMsg({ text, type });
-                setTimeout(() => setMsg({ text: '', type: '' }), 5000);
-            };
+            const showMsg = (text, type = 'success') => { setMsg({ text, type }); setTimeout(() => setMsg({ text: '', type: '' }), 5000); };
+
+            // Efeito Trava 2h na Biblioteca
+            useEffect(() => {
+                if(!activeCheckin) return;
+                const timer = setInterval(() => {
+                    const diffMins = Math.floor((Date.now() - new Date(activeCheckin.startTime).getTime()) / 60000);
+                    if (diffMins >= 120) handleStopCheckin(120);
+                }, 10000);
+                return () => clearInterval(timer);
+            }, [activeCheckin]);
 
             const handleDownloadCard = () => {
                 if(cardRef.current) {
@@ -571,153 +588,129 @@
 
             const calculatePoints = (minutes) => {
                 if (minutes < 20) return 0;
-                let pts = 0;
-                let hrs = Math.floor(minutes / 60);
-                let rem = minutes % 60;
+                let pts = 0; let hrs = Math.floor(minutes / 60); let rem = minutes % 60;
                 pts += hrs * 3.0; 
-                if (rem >= 40) pts += 2.0;
-                else if (rem >= 30) pts += 1.0;
-                else if (rem >= 20) pts += 0.5;
+                if (rem >= 40) pts += 2.0; else if (rem >= 30) pts += 1.0; else if (rem >= 20) pts += 0.5;
                 return pts;
             };
 
-            const toggleCheckin = () => {
+            const handleStartCheckin = async () => {
+                setCheckinLoading(true); showMsg("Acessando GPS...", "info");
+                const gps = await getGPS();
+                db.collection("activities").add({
+                    userId: user.dbId, type: 'checkin', status: 'Lendo na Biblioteca', startTime: new Date().toISOString(), title: 'Leitura Presencial', gps
+                }).then(() => { showMsg('Check-in realizado! (Máx: 2 horas)'); setCheckinLoading(false); })
+                  .catch(e => { showMsg('Erro de conexão.', 'error'); setCheckinLoading(false); });
+            };
+
+            const handleStopCheckin = (forcedMins = null) => {
+                if (!activeCheckin) return;
                 setCheckinLoading(true);
-                if (activeCheckin) {
-                    const start = new Date(activeCheckin.startTime);
-                    const end = new Date();
-                    const diffMins = Math.floor((end - start) / 60000);
-                    const earnedPts = calculatePoints(diffMins);
-                    
-                    db.collection("activities").doc(activeCheckin.dbId).update({
-                        status: 'approved',
-                        endTime: end.toISOString(),
-                        minutes: diffMins,
-                        points: earnedPts
-                    }).then(() => {
-                        showMsg(`Check-out feito! Você ficou ${diffMins} min e ganhou ${earnedPts} pontos.`);
-                        setCheckinLoading(false);
-                    }).catch(e => {
-                        showMsg('Erro de conexão.', 'error');
-                        setCheckinLoading(false);
-                    });
-                } else {
-                    db.collection("activities").add({
-                        userId: user.dbId,
-                        type: 'checkin',
-                        status: 'Lendo na Biblioteca',
-                        startTime: new Date().toISOString(),
-                        title: 'Leitura Presencial na Biblioteca'
-                    }).then(() => {
-                        showMsg('Check-in realizado! Aproveite sua leitura. Não esqueça de fazer check-out ao sair.');
-                        setCheckinLoading(false);
-                    }).catch(e => {
-                        showMsg('Erro de conexão.', 'error');
-                        setCheckinLoading(false);
-                    });
-                }
+                const start = new Date(activeCheckin.startTime);
+                const end = new Date();
+                const diffMins = forcedMins !== null ? forcedMins : Math.min(120, Math.floor((end - start) / 60000));
+                const earnedPts = calculatePoints(diffMins);
+                
+                db.collection("activities").doc(activeCheckin.dbId).update({
+                    status: 'approved', endTime: end.toISOString(), minutes: diffMins, points: earnedPts
+                }).then(() => { showMsg(`Check-out feito! Duração: ${diffMins} min. Pontos: ${earnedPts}.`); setCheckinLoading(false); })
+                  .catch(e => { showMsg('Erro.', 'error'); setCheckinLoading(false); });
+            };
+
+            const handleRegisterEvent = async (e) => {
+                e.preventDefault();
+                setCheckinLoading(true); showMsg("Acessando GPS...", "info");
+                const gps = await getGPS();
+                db.collection("activities").add({
+                    userId: user.dbId, type: 'event', status: 'pending', title: `Evento: ${eventName}`, date: new Date().toISOString(), gps, points: 30
+                }).then(() => { showMsg('Presença em Evento enviada para aprovação!'); setEventName(''); setCheckinLoading(false); })
+                  .catch(e => { showMsg('Erro de conexão.', 'error'); setCheckinLoading(false); });
             };
 
             const handleRegisterBook = (e) => {
                 e.preventDefault();
                 db.collection("activities").add({
-                    userId: user.dbId,
-                    type: 'book',
-                    status: 'Lendo',
-                    title: bookForm.titulo,
-                    author: bookForm.autor,
-                    year: bookForm.ano,
-                    stars: bookForm.avaliacao,
-                    date: new Date().toISOString(),
-                    points: 10 // O aluno garante 10 pontos iniciais
-                }).then(() => {
-                    showMsg(`Parabéns! O livro "${bookForm.titulo}" foi adicionado. (+10 pts)`);
-                    setBookForm({ titulo: '', autor: '', ano: '', avaliacao: 5 });
-                    setTab('livros');
-                });
-            };
-
-            const handleUpdateBookStatus = (bookId, newStatus) => {
-                db.collection("activities").doc(bookId).update({ status: newStatus }).then(() => {
-                    showMsg('Status do livro atualizado para LIDO! Já pode agendar seu resumo.');
-                });
+                    userId: user.dbId, type: 'book', status: 'Lendo', title: bookForm.titulo, author: bookForm.autor, year: bookForm.ano, stars: bookForm.avaliacao, date: new Date().toISOString(), points: 10
+                }).then(() => { showMsg(`O livro "${bookForm.titulo}" foi adicionado. (+10 pts)`); setBookForm({ titulo: '', autor: '', ano: '', avaliacao: 5 }); setTab('livros'); });
             };
 
             const handleScheduleSummary = (e) => {
                 e.preventDefault();
-                if(!scheduleData.bookId || !scheduleData.date || !scheduleData.time) {
-                    showMsg("Preencha todos os campos (Data e Hora) para agendar.", "error");
-                    return;
-                }
+                
+                // Trava de Limite: 2 por semana
+                const isThisWeek = (dateStr) => {
+                    if(!dateStr) return false;
+                    const d = new Date(dateStr); const now = new Date();
+                    const start = new Date(now.setDate(now.getDate() - now.getDay()));
+                    const end = new Date(now.setDate(now.getDate() - now.getDay() + 6));
+                    return d >= start && d <= end;
+                };
+                const weekCount = userActs.filter(a => a.type === 'book' && a.status === 'Agendado' && isThisWeek(a.scheduleDate)).length;
+                if(weekCount >= 2) return showMsg("Você já atingiu o limite de 2 agendamentos para esta semana.", "error");
+
+                if(!scheduleData.bookId || !scheduleData.date || !scheduleData.time) return showMsg("Preencha todos os campos.", "error");
 
                 db.collection("activities").doc(scheduleData.bookId).update({
-                    status: 'Agendado',
-                    scheduleDate: scheduleData.date,
-                    scheduleTime: scheduleData.time
-                }).then(() => {
-                    showMsg("Pedido de Agendamento enviado! Compareça no dia e hora marcados.");
-                    setScheduleData({ bookId: '', date: '', time: '' });
-                    setTab('home');
-                });
+                    status: 'Agendado', scheduleDate: scheduleData.date, scheduleTime: scheduleData.time
+                }).then(() => { showMsg("Pedido de Agendamento enviado!"); setScheduleData({ bookId: '', date: '', time: '' }); setTab('home'); });
             };
 
             return (
-                <div className="min-h-screen bg-gray-100 pb-20">
-                    <header className="bg-brand-blue text-white p-4 shadow-lg sticky top-0 z-50">
+                <div className="min-h-screen bg-gray-100 pb-20 font-sans">
+                    <header className="bg-brand-dark text-white p-4 shadow-lg sticky top-0 z-50">
                         <div className="max-w-4xl mx-auto flex justify-between items-center">
                             <div className="flex items-center gap-3">
-                                <i className="fas fa-book-reader text-2xl text-brand-yellow"></i>
+                                <img src="WIZARD_Logo_Vermelho_Azul_CMYK.png" alt="Wizard" className="h-8 bg-white p-1 rounded object-contain" onError={e=>e.target.style.display='none'}/>
                                 <div>
-                                    <h1 className="font-black text-lg">Redes Literárias</h1>
-                                    <p className="text-xs text-gray-300 font-bold">Área do Leitor</p>
+                                    <h1 className="font-black text-sm uppercase tracking-wider">Área do Leitor</h1>
+                                    <p className="text-xs text-brand-yellow font-bold">Prêmio Wizard</p>
                                 </div>
                             </div>
-                            <button onClick={() => setView('login')} className="text-sm font-black text-red-300 hover:text-red-100"><i className="fas fa-sign-out-alt mr-1"></i> Sair</button>
+                            <button onClick={() => setView('login')} className="text-sm font-black bg-white bg-opacity-20 hover:bg-red-500 px-4 py-2 rounded-lg transition"><i className="fas fa-sign-out-alt mr-1"></i> Sair</button>
                         </div>
                     </header>
 
                     <main className="max-w-4xl mx-auto mt-6 px-4 space-y-6">
                         <div className="bg-white rounded-3xl shadow-xl overflow-hidden border border-gray-200">
-                            <div ref={cardRef} className="relative p-6 bg-brand-blue text-white flex flex-col items-center">
-                                <div className="absolute top-0 w-full h-24 bg-brand-yellow rounded-b-[50px] opacity-20"></div>
-                                <img src={user.foto} crossOrigin="anonymous" className="w-24 h-24 rounded-full border-4 border-brand-yellow shadow-lg z-10 object-cover bg-white" />
+                            <div ref={cardRef} className="relative p-6 bg-brand-blue text-white flex flex-col items-center overflow-hidden">
+                                <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-10"></div>
+                                <img src={user.foto} crossOrigin="anonymous" className="w-24 h-24 rounded-full border-4 border-brand-yellow shadow-xl z-10 object-cover bg-white" />
                                 <h2 className="text-2xl font-black mt-4 z-10 text-center">{user.nome}</h2>
-                                <p className="text-brand-yellow font-black z-10 mt-1 bg-black bg-opacity-30 px-4 py-1 rounded-full border border-gray-600"><i className="fas fa-id-badge mr-1"></i> {user.registro}</p>
-                                <div className="w-full flex justify-between mt-6 bg-black bg-opacity-30 p-4 rounded-xl z-10 backdrop-blur-sm border border-gray-600 shadow-inner">
-                                    <div className="text-center"><p className="text-xs text-gray-300 uppercase font-bold">Pontuação Oficial</p><p className="text-2xl font-black text-brand-yellow">{totalPoints} pts</p></div>
-                                    <div className="text-center"><p className="text-xs text-gray-300 uppercase font-bold">Livros Lidos</p><p className="text-2xl font-black text-brand-yellow">{myBooks.filter(b=>b.status === 'Lido' || b.status === 'Agendado' || b.status === 'Resumo Aprovado' || b.status === 'approved').length}</p></div>
+                                <p className="text-brand-yellow font-black z-10 mt-1 bg-brand-dark bg-opacity-50 px-4 py-1 rounded-full border border-gray-600 shadow-sm"><i className="fas fa-id-badge mr-1"></i> {user.registro}</p>
+                                <div className="w-full flex justify-between mt-6 bg-brand-dark bg-opacity-40 p-4 rounded-xl z-10 backdrop-blur-md border border-gray-600 shadow-inner">
+                                    <div className="text-center"><p className="text-xs text-gray-300 uppercase font-bold tracking-wider">Pontuação</p><p className="text-3xl font-black text-white">{totalPoints}</p></div>
+                                    <div className="text-center"><p className="text-xs text-gray-300 uppercase font-bold tracking-wider">Livros</p><p className="text-3xl font-black text-brand-yellow">{myBooks.filter(b=>b.status === 'Lido' || b.status === 'Agendado' || b.status === 'Resumo Aprovado' || b.status === 'approved').length}</p></div>
                                 </div>
                             </div>
-                            <button onClick={handleDownloadCard} className="w-full py-5 text-brand-blue font-black hover:bg-gray-50 flex items-center justify-center transition border-t text-lg"><i className="fas fa-download mr-2 text-2xl"></i> Baixar Carteirinha Oficial</button>
+                            <button onClick={handleDownloadCard} className="w-full py-5 text-brand-blue font-black bg-gray-50 hover:bg-gray-100 transition border-t text-sm uppercase tracking-widest flex items-center justify-center"><i className="fas fa-download mr-2 text-xl"></i> Baixar Carteirinha</button>
                         </div>
 
-                        <div className="flex bg-white rounded-2xl shadow-sm p-2 overflow-x-auto hide-scroll gap-2 border border-gray-200">
-                            <button onClick={() => setTab('home')} className={`flex-1 min-w-[120px] py-3 px-4 rounded-xl font-black text-sm transition ${tab === 'home' ? 'bg-brand-blue text-white shadow-md' : 'bg-gray-50 text-gray-600 hover:bg-gray-100'}`}><i className="fas fa-home block mb-1 text-xl"></i> Início</button>
-                            <button onClick={() => setTab('checkin')} className={`flex-1 min-w-[120px] py-3 px-4 rounded-xl font-black text-sm transition ${tab === 'checkin' ? 'bg-green-500 text-white shadow-md' : 'bg-gray-50 text-gray-600 hover:bg-gray-100'}`}><i className="fas fa-map-marker-alt block mb-1 text-xl"></i> Check-in</button>
-                            <button onClick={() => setTab('livros')} className={`flex-1 min-w-[120px] py-3 px-4 rounded-xl font-black text-sm transition ${tab === 'livros' ? 'bg-brand-blue text-white shadow-md' : 'bg-gray-50 text-gray-600 hover:bg-gray-100'}`}><i className="fas fa-book block mb-1 text-xl"></i> Leituras</button>
-                            <button onClick={() => setTab('agendar')} className={`flex-1 min-w-[120px] py-3 px-4 rounded-xl font-black text-sm transition ${tab === 'agendar' ? 'bg-orange-500 text-white shadow-md' : 'bg-gray-50 text-gray-600 hover:bg-gray-100'}`}><i className="fas fa-calendar-check block mb-1 text-xl"></i> Agendar Resumo</button>
+                        <div className="flex bg-white rounded-2xl shadow-sm p-2 overflow-x-auto custom-scrollbar gap-2 border border-gray-200">
+                            <button onClick={() => setTab('home')} className={`flex-1 min-w-[100px] py-3 rounded-xl font-bold text-xs uppercase transition ${tab === 'home' ? 'bg-brand-blue text-white shadow-md' : 'text-gray-500 hover:bg-gray-100'}`}><i className="fas fa-history block mb-1 text-lg"></i> Atividades</button>
+                            <button onClick={() => setTab('checkin')} className={`flex-1 min-w-[100px] py-3 rounded-xl font-bold text-xs uppercase transition ${tab === 'checkin' ? 'bg-brand-blue text-white shadow-md' : 'text-gray-500 hover:bg-gray-100'}`}><i className="fas fa-map-marker-alt block mb-1 text-lg"></i> GPS/Local</button>
+                            <button onClick={() => setTab('livros')} className={`flex-1 min-w-[100px] py-3 rounded-xl font-bold text-xs uppercase transition ${tab === 'livros' ? 'bg-brand-blue text-white shadow-md' : 'text-gray-500 hover:bg-gray-100'}`}><i className="fas fa-book block mb-1 text-lg"></i> Livros</button>
+                            <button onClick={() => setTab('agendar')} className={`flex-1 min-w-[100px] py-3 rounded-xl font-bold text-xs uppercase transition ${tab === 'agendar' ? 'bg-brand-blue text-white shadow-md' : 'text-gray-500 hover:bg-gray-100'}`}><i className="fas fa-calendar-check block mb-1 text-lg"></i> Resumos</button>
                         </div>
 
-                        {msg.text && <div className={`p-4 rounded-xl font-black text-sm text-center shadow-md border ${msg.type === 'error' ? 'bg-red-100 text-red-800 border-red-300' : 'bg-green-100 text-green-800 border-green-300'}`}>{msg.text}</div>}
+                        {msg.text && <div className={`p-4 rounded-xl font-bold text-sm text-center shadow-md border ${msg.type === 'error' ? 'bg-red-50 text-red-700 border-red-200' : 'bg-green-50 text-green-700 border-green-200'}`}>{msg.text}</div>}
 
                         {tab === 'home' && (
                             <div className="bg-white rounded-3xl shadow-sm p-6 border border-gray-200">
-                                <h3 className="font-black text-xl text-brand-blue border-b-2 pb-2 mb-4">Seu Histórico</h3>
+                                <h3 className="font-black text-sm text-gray-500 uppercase tracking-widest border-b pb-2 mb-4">Histórico Completo</h3>
                                 <div className="space-y-3">
-                                    {userActs.length === 0 ? <p className="text-gray-500 text-center py-8 font-bold border-2 border-dashed rounded-xl bg-gray-50">Nenhuma atividade registrada ainda.</p> : 
-                                     userActs.sort((a,b) => new Date(b.date || b.startTime) - new Date(a.date || a.startTime)).map(act => (
-                                        <div key={act.dbId} className="flex justify-between items-center p-4 border-2 rounded-xl bg-gray-50 hover:bg-gray-100 transition shadow-sm">
+                                    {userActs.length === 0 ? <p className="text-gray-400 text-center py-8 font-bold border-2 border-dashed rounded-xl bg-gray-50">Nada registrado ainda.</p> : 
+                                     userActs.sort((a,b) => new Date(b.date || b.startTime || 0) - new Date(a.date || a.startTime || 0)).map(act => (
+                                        <div key={act.dbId} className="flex justify-between items-center p-4 border border-gray-200 rounded-xl bg-gray-50 shadow-sm">
                                             <div>
-                                                <p className="font-black text-gray-800 text-lg">{act.title}</p>
-                                                <p className="text-xs font-bold text-gray-500 uppercase mt-1">
-                                                    {act.type === 'book' ? `Status: ${tStatus(act.status)}` : 
-                                                     act.type === 'checkin' ? `Presença (${act.minutes || 0} min)` : 
-                                                     tType(act.type)}
-                                                </p>
+                                                <p className="font-bold text-gray-800 text-sm">{act.title}</p>
+                                                <div className="flex gap-2 mt-2">
+                                                    <span className="text-[10px] font-black uppercase text-gray-500 bg-gray-200 px-2 py-0.5 rounded">{tType(act.type)}</span>
+                                                    <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded border ${(act.status === 'approved' || act.status === 'Resumo Aprovado') ? 'bg-green-100 text-green-700 border-green-200' : act.status === 'Agendado' ? 'bg-orange-100 text-orange-700 border-orange-200' : 'bg-gray-100 text-gray-600 border-gray-200'}`}>{tStatus(act.status)}</span>
+                                                </div>
                                             </div>
-                                            <div className={`font-black text-sm px-4 py-2 rounded-xl shadow-sm border ${(act.status === 'approved' || act.status === 'Resumo Aprovado') ? 'bg-green-100 text-green-700 border-green-300' : 'bg-white text-gray-600 border-gray-300'}`}>
-                                                {act.type === 'book' && act.status !== 'Resumo Aprovado' ? `+10 pts` : 
-                                                 act.points > 0 ? `+${act.points} pts` : tStatus(act.status)}
+                                            <div className={`font-black text-lg ${act.type === 'infraction' && act.points < 0 ? 'text-red-500' : 'text-brand-blue'}`}>
+                                                {act.type === 'book' && act.status !== 'Resumo Aprovado' ? `+10` : 
+                                                 act.points > 0 ? `+${act.points}` : act.points < 0 ? act.points : '-'}
                                             </div>
                                         </div>
                                     ))}
@@ -726,68 +719,61 @@
                         )}
 
                         {tab === 'checkin' && (
-                            <div className="bg-white rounded-3xl shadow-sm p-6 text-center border-t-8 border-green-500">
-                                <h3 className="font-black text-2xl text-gray-800 mb-2">Presença na Biblioteca</h3>
-                                <p className="text-sm text-gray-600 mb-6 font-bold">Pontue pelo tempo que passar lendo presencialmente!</p>
-                                
-                                <div className="bg-green-50 text-green-800 p-4 rounded-xl font-bold text-sm mb-8 flex flex-wrap justify-center gap-4 border-2 border-green-200 shadow-inner">
-                                    <div className="bg-white px-4 py-2 rounded-lg shadow-sm border border-green-100">20m = 0.5pt</div>
-                                    <div className="bg-white px-4 py-2 rounded-lg shadow-sm border border-green-100">30m = 1pt</div>
-                                    <div className="bg-white px-4 py-2 rounded-lg shadow-sm border border-green-100">40m = 2pt</div>
-                                    <div className="bg-white px-4 py-2 rounded-lg shadow-sm border border-green-100">1h = 3pt</div>
+                            <div className="space-y-6">
+                                <div className="bg-white rounded-3xl shadow-sm p-6 text-center border-t-4 border-green-500">
+                                    <h3 className="font-black text-lg text-gray-800 mb-2 uppercase">Biblioteca (Tempo Real)</h3>
+                                    <p className="text-xs text-gray-500 mb-6 font-bold">Trava de segurança em 2 horas automáticas.</p>
+                                    
+                                    {activeCheckin ? (
+                                        <div className="bg-green-50 border border-green-200 p-6 rounded-2xl mb-4">
+                                            <i className="fas fa-clock text-4xl text-green-600 mb-2 animate-pulse"></i>
+                                            <p className="font-black text-green-800">Cronômetro Ativo</p>
+                                            <p className="text-xs text-green-600 mt-1 mb-4">Início: {new Date(activeCheckin.startTime).toLocaleTimeString()}</p>
+                                            <button onClick={() => handleStopCheckin(null)} disabled={checkinLoading} className="w-full bg-red-500 text-white font-black py-4 rounded-xl shadow-md uppercase tracking-wider text-sm hover:bg-red-600 transition">Finalizar Leitura</button>
+                                        </div>
+                                    ) : (
+                                        <button onClick={handleStartCheckin} disabled={checkinLoading} className="w-full bg-green-500 text-white font-black py-5 rounded-xl shadow-md uppercase tracking-wider text-sm hover:bg-green-600 transition flex items-center justify-center gap-2"><i className="fas fa-play"></i> Iniciar Check-in Presencial</button>
+                                    )}
                                 </div>
 
-                                {activeCheckin ? (
-                                    <button onClick={toggleCheckin} disabled={checkinLoading} className="w-full max-w-sm mx-auto bg-red-500 text-white font-black text-2xl py-16 rounded-[40px] shadow-2xl hover:bg-red-600 transition flex flex-col items-center justify-center border-8 border-red-200 transform active:scale-95">
-                                        <i className="fas fa-sign-out-alt text-6xl mb-4"></i> ENCERRAR LEITURA
-                                    </button>
-                                ) : (
-                                    <button onClick={toggleCheckin} disabled={checkinLoading} className="w-full max-w-sm mx-auto bg-green-500 text-white font-black text-2xl py-16 rounded-[40px] shadow-2xl hover:bg-green-600 transition flex flex-col items-center justify-center border-8 border-green-200 transform active:scale-95">
-                                        <i className="fas fa-map-marker-alt text-6xl mb-4"></i> INICIAR LEITURA
-                                    </button>
-                                )}
+                                <div className="bg-white rounded-3xl shadow-sm p-6 border-t-4 border-purple-500">
+                                    <h3 className="font-black text-lg text-gray-800 mb-2 uppercase">Presença em Evento Externo</h3>
+                                    <p className="text-xs text-gray-500 mb-4 font-bold">Envia o GPS para o administrador aprovar (30 pts).</p>
+                                    <form onSubmit={handleRegisterEvent}>
+                                        <input type="text" value={eventName} onChange={e=>setEventName(e.target.value)} placeholder="Qual o nome do evento?" required className="w-full p-4 border border-gray-200 rounded-xl mb-4 font-bold outline-none focus:border-purple-500 bg-gray-50" />
+                                        <button type="submit" disabled={checkinLoading} className="w-full bg-purple-600 text-white font-black py-4 rounded-xl shadow-md uppercase tracking-wider text-sm hover:bg-purple-700 transition flex items-center justify-center gap-2"><i className="fas fa-location-arrow"></i> Enviar Localização Exata</button>
+                                    </form>
+                                </div>
                             </div>
                         )}
 
                         {tab === 'livros' && (
                             <div className="space-y-6">
-                                <div className="bg-white rounded-3xl shadow-sm p-6 border-t-8 border-brand-yellow">
-                                    <h3 className="font-black text-xl text-brand-blue mb-4">Cadastrar Novo Livro</h3>
+                                <div className="bg-white rounded-3xl shadow-sm p-6 border border-gray-200">
+                                    <h3 className="font-black text-sm text-gray-500 uppercase tracking-widest border-b pb-2 mb-4">Registrar Início</h3>
                                     <form onSubmit={handleRegisterBook} className="space-y-4">
-                                        <input type="text" required value={bookForm.titulo} onChange={e=>setBookForm({...bookForm, titulo: e.target.value})} placeholder="Nome do Livro" className="w-full p-4 border-2 rounded-xl bg-gray-50 font-bold outline-none focus:border-brand-yellow text-lg" />
+                                        <input type="text" required value={bookForm.titulo} onChange={e=>setBookForm({...bookForm, titulo: e.target.value})} placeholder="Título do Livro" className="w-full p-3 border border-gray-200 rounded-xl bg-gray-50 font-bold outline-none focus:border-brand-blue" />
                                         <div className="grid grid-cols-2 gap-4">
-                                            <input type="text" required value={bookForm.autor} onChange={e=>setBookForm({...bookForm, autor: e.target.value})} placeholder="Autor do Livro" className="w-full p-4 border-2 rounded-xl bg-gray-50 font-bold outline-none focus:border-brand-yellow" />
-                                            <input type="number" required value={bookForm.ano} onChange={e=>setBookForm({...bookForm, ano: e.target.value})} placeholder="Ano de Lançamento" className="w-full p-4 border-2 rounded-xl bg-gray-50 font-bold outline-none focus:border-brand-yellow" />
+                                            <input type="text" required value={bookForm.autor} onChange={e=>setBookForm({...bookForm, autor: e.target.value})} placeholder="Autor" className="w-full p-3 border border-gray-200 rounded-xl bg-gray-50 font-bold outline-none focus:border-brand-blue" />
+                                            <input type="number" required value={bookForm.ano} onChange={e=>setBookForm({...bookForm, ano: e.target.value})} placeholder="Ano" className="w-full p-3 border border-gray-200 rounded-xl bg-gray-50 font-bold outline-none focus:border-brand-blue" />
                                         </div>
-                                        <div>
-                                            <label className="block text-sm font-bold text-gray-700 mb-2">Avaliação do Livro (Estrelas)</label>
-                                            <select value={bookForm.avaliacao} onChange={e=>setBookForm({...bookForm, avaliacao: Number(e.target.value)})} className="w-full p-4 border-2 rounded-xl bg-gray-50 font-bold outline-none focus:border-brand-yellow text-lg">
-                                                <option value="5">⭐⭐⭐⭐⭐ (Incrível!)</option>
-                                                <option value="4">⭐⭐⭐⭐ (Muito Bom)</option>
-                                                <option value="3">⭐⭐⭐ (Legalzinho)</option>
-                                                <option value="2">⭐⭐ (Razoável)</option>
-                                                <option value="1">⭐ (Não Gostei)</option>
-                                            </select>
-                                        </div>
-                                        <button type="submit" className="w-full bg-brand-blue text-white font-black text-xl py-5 rounded-xl hover:bg-opacity-90 shadow-lg transform active:scale-95 transition mt-2">SALVAR LIVRO (+10 pts)</button>
+                                        <button type="submit" className="w-full bg-brand-blue text-white font-black py-4 rounded-xl hover:bg-opacity-90 shadow-md uppercase text-sm tracking-wider">SALVAR LIVRO (+10 pts)</button>
                                     </form>
                                 </div>
 
                                 <div className="bg-white rounded-3xl shadow-sm p-6 border border-gray-200">
-                                    <h3 className="font-black text-xl text-brand-blue mb-4">Minha Estante</h3>
-                                    <div className="space-y-4">
-                                        {myBooks.length === 0 ? <p className="text-gray-500 font-bold text-center py-8 bg-gray-50 rounded-xl border-2 border-dashed">Nenhum livro salvo ainda.</p> : 
+                                    <h3 className="font-black text-sm text-gray-500 uppercase tracking-widest border-b pb-2 mb-4">Minha Estante</h3>
+                                    <div className="space-y-3">
+                                        {myBooks.length === 0 ? <p className="text-gray-400 font-bold text-center py-6 bg-gray-50 rounded-xl text-sm border border-dashed">Nenhum livro lido.</p> : 
                                          myBooks.map(book => (
-                                            <div key={book.dbId} className="p-5 border-2 rounded-xl bg-gray-50 flex flex-col sm:flex-row justify-between sm:items-center gap-4 shadow-sm">
+                                            <div key={book.dbId} className="p-4 border border-gray-200 rounded-xl bg-gray-50 shadow-sm flex flex-col sm:flex-row justify-between sm:items-center gap-4">
                                                 <div>
-                                                    <h4 className="font-black text-xl text-gray-800">{book.title}</h4>
-                                                    <p className="text-sm font-bold text-gray-500 mb-3">{book.author} | {book.year} | {book.stars ? '⭐'.repeat(book.stars) : '⭐⭐⭐⭐⭐'}</p>
-                                                    <span className={`text-xs font-black px-4 py-2 rounded-lg uppercase border shadow-sm ${(book.status === 'Lido' || book.status === 'Agendado' || book.status === 'Resumo Aprovado' || book.status === 'approved') ? 'bg-green-100 text-green-700 border-green-300' : 'bg-yellow-100 text-yellow-800 border-yellow-400'}`}>
-                                                        {tStatus(book.status)}
-                                                    </span>
+                                                    <h4 className="font-black text-brand-dark">{book.title}</h4>
+                                                    <p className="text-xs font-bold text-gray-500 mb-2">{book.author} | {book.year}</p>
+                                                    <span className={`text-[10px] font-black px-2 py-1 rounded uppercase border ${(book.status === 'Lido' || book.status === 'Agendado' || book.status === 'Resumo Aprovado' || book.status === 'approved') ? 'bg-green-100 text-green-700 border-green-200' : 'bg-gray-200 text-gray-700 border-gray-300'}`}>{tStatus(book.status)}</span>
                                                 </div>
                                                 {(book.status === 'Lendo' || book.status === 'pending') && (
-                                                    <button onClick={() => handleUpdateBookStatus(book.dbId, 'Lido')} className="bg-green-500 text-white font-black px-6 py-4 rounded-xl hover:bg-green-600 shadow-md transform active:scale-95 shrink-0 text-lg"><i className="fas fa-check mr-2"></i>Terminei de Ler</button>
+                                                    <button onClick={() => db.collection("activities").doc(book.dbId).update({ status: 'Lido' }).then(()=>showMsg('Atualizado!'))} className="bg-green-500 text-white font-black px-4 py-2 rounded-lg text-xs uppercase tracking-wider hover:bg-green-600 shadow-sm">Terminei</button>
                                                 )}
                                             </div>
                                          ))}
@@ -797,46 +783,34 @@
                         )}
 
                         {tab === 'agendar' && (
-                            <div className="bg-white rounded-3xl shadow-sm p-6 border-t-8 border-orange-500">
-                                <h3 className="font-black text-2xl text-gray-800 mb-4">Agendar Entrega de Resumo</h3>
-                                
-                                <div className="bg-orange-50 text-orange-900 p-6 rounded-2xl font-bold text-sm mb-6 shadow-inner border-2 border-orange-200">
-                                    <h4 className="text-lg font-black mb-3"><i className="fas fa-exclamation-triangle mr-2"></i> REGRAS DO RESUMO</h4>
-                                    <p className="mb-3">O resumo é escrito <strong>presencialmente na Biblioteca Municipal, sem consulta.</strong> Só queremos saber o que você entendeu da história!</p>
-                                    <ul className="list-disc pl-5 space-y-2 mb-2 bg-white p-4 rounded-xl shadow-sm border border-orange-100">
-                                        <li><strong>Dias:</strong> Terça a Quinta-feira</li>
-                                        <li><strong>Horários:</strong> 09:00 às 17:30</li>
-                                    </ul>
+                            <div className="bg-white rounded-3xl shadow-sm p-6 border-t-4 border-orange-500">
+                                <h3 className="font-black text-lg text-gray-800 mb-4 uppercase">Agendar Resumo</h3>
+                                <div className="bg-orange-50 text-orange-800 p-4 rounded-xl font-bold text-xs mb-6 border border-orange-200">
+                                    <p className="mb-2"><i className="fas fa-info-circle mr-1"></i> Resumo presencial e sem consulta. Limite: 2 por semana.</p>
+                                    <p>Terça a Quinta-feira, das 09:00 às 17:30.</p>
                                 </div>
 
                                 {myBooks.filter(b => b.status === 'Lido' || b.status === 'approved').length === 0 ? (
-                                    <div className="text-center font-bold text-gray-500 p-10 bg-gray-50 rounded-2xl border-2 border-dashed">
-                                        <i className="fas fa-book-open text-5xl mb-4 text-gray-300"></i>
-                                        <p className="text-lg">Você não tem livros marcados como "Lido" para agendar resumo.</p>
-                                        <button onClick={()=>setTab('livros')} className="mt-4 text-brand-blue underline text-lg">Ir para Minha Estante</button>
+                                    <div className="text-center font-bold text-gray-400 py-8 bg-gray-50 rounded-xl border border-dashed">
+                                        Nenhum livro aguardando resumo.
                                     </div>
                                 ) : (
-                                    <form onSubmit={handleScheduleSummary} className="space-y-6">
-                                        <div>
-                                            <label className="block text-sm font-bold text-gray-700 mb-2">Qual livro você quer resumir?</label>
-                                            <select required value={scheduleData.bookId} onChange={e=>setScheduleData({...scheduleData, bookId: e.target.value})} className="w-full p-4 border-2 rounded-xl bg-gray-50 font-bold outline-none focus:border-orange-500 text-lg">
-                                                <option value="">Selecione o Livro na lista...</option>
-                                                {myBooks.filter(b => b.status === 'Lido' || b.status === 'approved').map(b => <option key={b.dbId} value={b.dbId}>{b.title}</option>)}
-                                            </select>
-                                        </div>
+                                    <form onSubmit={handleScheduleSummary} className="space-y-4">
+                                        <select required value={scheduleData.bookId} onChange={e=>setScheduleData({...scheduleData, bookId: e.target.value})} className="w-full p-4 border border-gray-200 rounded-xl bg-gray-50 font-bold outline-none text-sm">
+                                            <option value="">Qual livro?</option>
+                                            {myBooks.filter(b => b.status === 'Lido' || b.status === 'approved').map(b => <option key={b.dbId} value={b.dbId}>{b.title}</option>)}
+                                        </select>
                                         <div className="grid grid-cols-2 gap-4">
                                             <div>
-                                                <label className="block text-sm font-bold text-gray-700 mb-2">Data da Ida</label>
-                                                <input type="date" required value={scheduleData.date} onChange={e=>setScheduleData({...scheduleData, date: e.target.value})} className="w-full p-4 border-2 rounded-xl bg-gray-50 font-bold outline-none focus:border-orange-500 text-lg" />
+                                                <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Data</label>
+                                                <input type="date" required value={scheduleData.date} onChange={e=>setScheduleData({...scheduleData, date: e.target.value})} className="w-full p-3 border border-gray-200 rounded-xl bg-gray-50 font-bold outline-none text-sm" />
                                             </div>
                                             <div>
-                                                <label className="block text-sm font-bold text-gray-700 mb-2">Horário</label>
-                                                <input type="time" min="09:00" max="17:30" required value={scheduleData.time} onChange={e=>setScheduleData({...scheduleData, time: e.target.value})} className="w-full p-4 border-2 rounded-xl bg-gray-50 font-bold outline-none focus:border-orange-500 text-lg" />
+                                                <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Hora</label>
+                                                <input type="time" min="09:00" max="17:30" required value={scheduleData.time} onChange={e=>setScheduleData({...scheduleData, time: e.target.value})} className="w-full p-3 border border-gray-200 rounded-xl bg-gray-50 font-bold outline-none text-sm" />
                                             </div>
                                         </div>
-                                        <button type="submit" className="w-full bg-orange-500 text-white font-black py-5 rounded-xl hover:bg-orange-600 transition shadow-lg text-xl transform active:scale-95 mt-4">
-                                            ENVIAR PEDIDO DE AGENDAMENTO
-                                        </button>
+                                        <button type="submit" className="w-full bg-orange-500 text-white font-black py-4 rounded-xl hover:bg-orange-600 transition shadow-md uppercase text-sm tracking-wider mt-2">CONFIRMAR HORÁRIO</button>
                                     </form>
                                 )}
                             </div>
@@ -847,252 +821,211 @@
         }
 
         function AdminDashboard({ setView, users, activities, db }) {
-            const [tab, setTab] = useState('resumos');
+            const [tab, setTab] = useState('aprovacoes');
+            const [selectedMonth, setSelectedMonth] = useState('all');
+            const [selectedUser, setSelectedUser] = useState(null);
             const [msg, setMsg] = useState({text:'', type:''});
-            const [eventData, setEventData] = useState({ cpf: '', nomeEvento: '' });
-            const [deleteConfirm, setDeleteConfirm] = useState(null);
 
-            const showMsg = (text, type = 'success') => {
-                setMsg({ text, type });
-                setTimeout(() => setMsg({ text: '', type: '' }), 4000);
-            };
+            const showMsg = (text, type = 'success') => { setMsg({ text, type }); setTimeout(() => setMsg({ text: '', type: '' }), 4000); };
 
+            const filteredActivities = selectedMonth === 'all' ? activities : activities.filter(a => {
+                const dateObj = new Date(a.date || a.startTime || a.scheduleDate || 0);
+                return dateObj.getMonth().toString() === selectedMonth;
+            });
+
+            // Ranking Calculado
             const ranking = users.map(u => {
                 const acts = activities.filter(a => a.userId === u.dbId);
                 let pts = 0;
                 acts.forEach(act => {
-                    // Soma os pontos iniciais de quem apenas registrou livro (10 pts)
-                    if (act.type === 'book' && (act.status === 'Lendo' || act.status === 'Lido' || act.status === 'Agendado' || act.status === 'pending')) {
-                        pts += 10;
-                    } 
-                    // Soma os pontos finais (Resumo 60 pts ou Eventos/Checkins)
-                    else if (act.status === 'approved' || act.status === 'Resumo Aprovado') {
-                        pts += (Number(act.points) || 0);
-                    }
+                    if (act.type === 'book' && (act.status === 'Lendo' || act.status === 'Lido' || act.status === 'Agendado' || act.status === 'pending')) pts += 10;
+                    else if (act.status === 'approved' || act.status === 'Resumo Aprovado') pts += (Number(act.points) || 0);
+                    else if (act.type === 'infraction') pts += (Number(act.points) || 0);
                 });
-                const infractions = acts.filter(a=> a.type === 'infraction').reduce((sum, a) => sum + (Number(a.points) || 0), 0);
-                return { ...u, points: pts - infractions };
+                return { ...u, points: pts };
             }).sort((a,b) => b.points - a.points);
 
-            const handleApproveSummary = (act) => {
-                // Atualiza o livro para Resumo Aprovado e consagra 60 pontos totais (10 iniciais + 50 pelo resumo)
-                const promise = act.type === 'book' 
-                    ? db.collection("activities").doc(act.dbId).update({ status: 'Resumo Aprovado', points: 60 })
-                    : db.collection("activities").doc(act.dbId).update({ status: 'approved' });
-                
-                promise.then(() => {
-                    showMsg('Resumo Aprovado! 50 pontos adicionados ao leitor.');
-                });
-            };
-
-            const handleRegisterEvent = (e) => {
-                e.preventDefault();
-                const user = users.find(u => u.registro === eventData.cpf || u.documento === eventData.cpf);
-                if (!user) { showMsg('Leitor não encontrado.', 'error'); return; }
-                
-                db.collection("activities").add({ 
-                    userId: user.dbId, type: 'event', status: 'approved', 
-                    title: `Evento: ${eventData.nomeEvento}`, points: 30, date: new Date().toISOString() 
-                }).then(() => {
-                    showMsg(`30 pontos adicionados para ${user.nome}!`);
-                    setEventData({cpf:'', nomeEvento:''});
-                });
-            };
-
-            const executeDeleteUser = () => {
-                if(deleteConfirm) {
-                    db.collection("users").doc(deleteConfirm).delete().then(() => {
-                        showMsg("Leitor excluído com sucesso.");
-                        setDeleteConfirm(null);
-                    });
-                }
-            };
+            const pending = filteredActivities.filter(a => a.status === 'Agendado' || a.status === 'pending');
 
             const handleExportExcel = () => {
-                if (typeof XLSX === 'undefined') {
-                    showMsg("Aguarde a ferramenta de Excel carregar.", "error");
-                    return;
-                }
-                const wb = XLSX.utils.book_new();
-                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(ranking.map(u => ({ Nome: u.nome, Registro: u.registro, Idade: u.idade, Contato: u.telefone, Pontos: u.points }))), "Leitores");
-                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(activities.filter(a=>a.type==='book').map(b => {
-                    const usr = users.find(u=> u.dbId === b.userId);
-                    return { Leitor: usr ? usr.nome : 'Excluído', Livro: b.title, Autor: b.author, Status: tStatus(b.status), Avaliacao: b.stars };
-                })), "Livros");
-                XLSX.writeFile(wb, "Relatorio_Biblioteca_RedesLiterarias.xlsx");
+                const BOM = "\uFEFF";
+                let csv = BOM + "Leitor;Documento;Atividade;Detalhe;Data;Horario;Duracao_Min;Pontos;Status\n";
+                filteredActivities.forEach(act => {
+                    const u = users.find(usr => usr.dbId === act.userId) || { nome: 'Removido', documento: '-' };
+                    const d1 = act.date ? new Date(act.date).toLocaleDateString('pt-BR') : (act.startTime ? new Date(act.startTime).toLocaleDateString('pt-BR') : (act.scheduleDate ? new Date(act.scheduleDate).toLocaleDateString('pt-BR') : ''));
+                    const d2 = act.time || (act.startTime ? new Date(act.startTime).toLocaleTimeString('pt-BR') : (act.scheduleTime || ''));
+                    const title = act.title ? act.title.replace(/"/g, '""') : '';
+                    csv += `"${u.nome}";"${u.documento}";"${tType(act.type)}";"${title}";"${d1}";"${d2}";"${act.minutes||''}";"${act.points||0}";"${tStatus(act.status)}"\n`;
+                });
+                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                const link = document.createElement("a"); link.href = URL.createObjectURL(blob); 
+                link.download = `Relatorio_RedesLiterarias_${new Date().getTime()}.csv`; 
+                link.click();
             };
 
             return (
-                <div className="min-h-screen bg-gray-50 pb-20">
-                    <header className="bg-gray-900 text-white p-4 shadow-lg sticky top-0 z-50">
+                <div className="min-h-screen bg-gray-50 pb-20 font-sans">
+                    <header className="bg-brand-dark text-white p-4 shadow-lg sticky top-0 z-50">
                         <div className="max-w-6xl mx-auto flex justify-between items-center">
-                            <div><h1 className="font-black text-2xl">Painel Admin</h1><p className="text-sm text-gray-400 font-bold">Biblioteca Délio Ledoux</p></div>
-                            <button onClick={() => setView('login')} className="text-sm font-black bg-red-600 px-6 py-3 rounded-xl hover:bg-red-700 transition shadow-md text-lg">Sair do Sistema</button>
+                            <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 bg-white rounded-full flex items-center justify-center font-black text-brand-dark">AD</div>
+                                <div><h1 className="font-black text-sm uppercase">Administração</h1><p className="text-xs text-brand-yellow font-bold">Acesso Restrito</p></div>
+                            </div>
+                            <button onClick={() => setView('login')} className="text-xs font-black bg-white bg-opacity-10 px-4 py-2 rounded-lg hover:bg-red-500 transition"><i className="fas fa-sign-out-alt mr-1"></i> Sair</button>
                         </div>
                     </header>
 
-                    {deleteConfirm && (
-                        <div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-[100] p-4">
-                            <div className="bg-white p-8 rounded-3xl max-w-md w-full text-center shadow-2xl border-t-8 border-red-500">
-                                <i className="fas fa-exclamation-triangle text-red-500 text-6xl mb-4"></i>
-                                <h3 className="text-2xl font-black mb-2">Excluir Leitor?</h3>
-                                <p className="text-gray-600 mb-6 font-bold text-lg">Esta ação não pode ser desfeita e os pontos serão perdidos.</p>
-                                <div className="flex gap-4">
-                                    <button onClick={() => setDeleteConfirm(null)} className="flex-1 py-4 bg-gray-200 text-gray-700 font-black text-lg rounded-xl">Cancelar</button>
-                                    <button onClick={executeDeleteUser} className="flex-1 py-4 bg-red-600 text-white font-black text-lg rounded-xl hover:bg-red-700 shadow-md">Sim, Excluir</button>
-                                </div>
-                            </div>
-                        </div>
-                    )}
-
                     <main className="max-w-6xl mx-auto mt-6 px-4">
-                        <div className="flex flex-wrap bg-white rounded-xl shadow-sm mb-6 overflow-hidden border border-gray-200">
-                            <button onClick={()=>setTab('resumos')} className={`flex-1 min-w-[120px] py-4 px-2 font-black text-sm ${tab==='resumos' ? 'bg-brand-blue text-white shadow-inner':'text-gray-600 hover:bg-gray-50'}`}>Resumos Agendados</button>
-                            <button onClick={()=>setTab('status')} className={`flex-1 min-w-[120px] py-4 px-2 font-black text-sm border-l ${tab==='status' ? 'bg-brand-blue text-white shadow-inner':'text-gray-600 hover:bg-gray-50'}`}>Status Leituras</button>
-                            <button onClick={()=>setTab('eventos')} className={`flex-1 min-w-[120px] py-4 px-2 font-black text-sm border-l ${tab==='eventos' ? 'bg-brand-blue text-white shadow-inner':'text-gray-600 hover:bg-gray-50'}`}>Eventos</button>
-                            <button onClick={()=>setTab('leitores')} className={`flex-1 min-w-[120px] py-4 px-2 font-black text-sm border-l ${tab==='leitores' ? 'bg-brand-blue text-white shadow-inner':'text-gray-600 hover:bg-gray-50'}`}>Leitores / Excel</button>
-                            <button onClick={()=>setTab('ranking')} className={`flex-1 min-w-[120px] py-4 px-2 font-black text-sm border-l ${tab==='ranking' ? 'bg-brand-blue text-white shadow-inner':'text-gray-600 hover:bg-gray-50'}`}>Ranking</button>
+                        <div className="flex flex-col sm:flex-row bg-white rounded-xl shadow-sm mb-6 overflow-hidden border border-gray-200">
+                            <button onClick={()=>setTab('aprovacoes')} className={`flex-1 py-4 font-black text-[10px] sm:text-xs uppercase transition ${tab==='aprovacoes' ? 'bg-brand-blue text-white':'text-gray-500 hover:bg-gray-50 border-b sm:border-b-0 sm:border-r'}`}>Aprovações ({pending.length})</button>
+                            <button onClick={()=>setTab('leitores')} className={`flex-1 py-4 font-black text-[10px] sm:text-xs uppercase transition ${tab==='leitores' ? 'bg-brand-blue text-white':'text-gray-500 hover:bg-gray-50 border-b sm:border-b-0 sm:border-r'}`}>Gestão Leitores</button>
+                            <button onClick={()=>setTab('ranking')} className={`flex-1 py-4 font-black text-[10px] sm:text-xs uppercase transition ${tab==='ranking' ? 'bg-brand-blue text-white':'text-gray-500 hover:bg-gray-50'}`}>Ranking Oficial</button>
                         </div>
 
-                        {msg.text && <div className={`p-4 rounded-xl font-black mb-6 text-center shadow-sm border text-lg ${msg.type === 'error' ? 'bg-red-100 text-red-800 border-red-300' : 'bg-green-100 text-green-800 border-green-300'}`}>{msg.text}</div>}
+                        <div className="flex justify-between items-center mb-6 gap-2">
+                            <select value={selectedMonth} onChange={e=>setSelectedMonth(e.target.value)} className="p-3 bg-white border border-gray-200 font-bold text-xs rounded-xl shadow-sm outline-none w-full max-w-[200px]">
+                                <option value="all">TODOS OS MESES</option>
+                                {[...Array(12)].map((_,i) => <option key={i} value={i}>{new Date(2026, i).toLocaleString('pt-BR', {month:'long'}).toUpperCase()}</option>)}
+                            </select>
+                            <button onClick={handleExportExcel} className="bg-green-600 text-white font-black px-4 py-3 rounded-xl shadow-sm hover:bg-green-700 transition text-xs uppercase flex items-center"><i className="fas fa-file-excel sm:mr-2"></i><span className="hidden sm:inline">Baixar Relatório (CSV)</span></button>
+                        </div>
+
+                        {msg.text && <div className={`p-4 rounded-xl font-bold mb-6 text-center text-sm shadow-sm border ${msg.type === 'error' ? 'bg-red-50 text-red-700 border-red-200' : 'bg-green-50 text-green-700 border-green-200'}`}>{msg.text}</div>}
 
                         <div className="bg-white rounded-3xl shadow-sm p-6 border border-gray-200">
-                            {tab === 'resumos' && (
-                                <div>
-                                    <h2 className="text-2xl font-black text-brand-blue mb-6">Aprovar Entregas de Resumo</h2>
-                                    {(() => {
-                                        const pendingSummaries = activities.filter(a => a.status === 'Agendado' || (a.type === 'summary' && a.status === 'pending') || (a.type === 'book' && a.status === 'pending'));
-                                        
-                                        if (pendingSummaries.length === 0) return <p className="text-gray-500 font-bold p-10 text-center bg-gray-50 rounded-xl border-2 border-dashed text-lg">Nenhum agendamento pendente.</p>;
-                                        
-                                        return pendingSummaries.map(act => {
-                                            const u = users.find(usr => usr.dbId === act.userId);
-                                            const dateStr = act.scheduleDate || act.date || 'Sem data definida';
-                                            const timeStr = act.scheduleTime || act.time || 'Sem horário';
-                                            
-                                            return (
-                                                <div key={act.dbId} className="flex flex-col sm:flex-row justify-between sm:items-center p-6 border-2 rounded-xl mb-4 bg-orange-50 border-orange-200 shadow-sm gap-4">
-                                                    <div>
-                                                        <p className="font-black text-xl text-gray-800">{u ? u.nome : 'Leitor Excluído'} <span className="text-sm text-gray-500 font-bold bg-white px-2 py-1 rounded shadow-sm ml-2">{u ? u.registro : '---'}</span></p>
-                                                        <p className="font-bold text-gray-700 mt-2 text-lg"><i className="fas fa-book text-orange-500 mr-2"></i> {act.type === 'summary' ? 'Atividade: Resumo' : `Livro: ${act.title}`}</p>
-                                                        <p className="text-sm font-black text-orange-900 mt-3 bg-orange-200 inline-block px-4 py-2 rounded-lg shadow-sm border border-orange-300">
-                                                            <i className="fas fa-calendar-alt mr-2"></i> AGENDADO: {dateStr} às {timeStr}
-                                                        </p>
+                            {tab === 'aprovacoes' && (
+                                <div className="space-y-4">
+                                    <h2 className="text-lg font-black text-brand-dark mb-4 border-b pb-2">Pendentes de Validação</h2>
+                                    {pending.length === 0 ? <p className="text-gray-400 font-bold text-center py-10 text-sm border-2 border-dashed rounded-xl bg-gray-50">Nada pendente para este mês.</p> :
+                                     pending.map(act => {
+                                        const u = users.find(usr => usr.dbId === act.userId);
+                                        return (
+                                            <div key={act.dbId} className="flex flex-col sm:flex-row justify-between sm:items-center p-4 border border-gray-200 rounded-xl bg-gray-50 shadow-sm gap-4">
+                                                <div>
+                                                    <p className="font-black text-brand-dark text-sm">{u ? u.nome : 'Leitor Removido'} <span className="text-[10px] text-gray-500 font-bold bg-white px-2 py-0.5 rounded ml-2">{u ? u.registro : ''}</span></p>
+                                                    <p className="font-bold text-gray-700 mt-1 text-xs">{act.type === 'event' ? act.title : `Livro: ${act.title}`}</p>
+                                                    <div className="flex flex-wrap gap-2 mt-2">
+                                                        <span className="text-[9px] font-black uppercase bg-orange-100 text-orange-800 px-2 py-0.5 rounded border border-orange-200">{tType(act.type)}</span>
+                                                        <span className="text-[9px] font-bold text-gray-600 bg-white px-2 py-0.5 rounded border"><i className="fas fa-clock mr-1"></i> Data: {act.scheduleDate || new Date(act.date).toLocaleDateString()} {act.scheduleTime || ''}</span>
+                                                        {act.gps && <a href={act.gps} target="_blank" className="text-[9px] font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded border border-blue-200 underline"><i className="fas fa-map-marker-alt"></i> Ver Mapa</a>}
                                                     </div>
-                                                    <button onClick={() => handleApproveSummary(act)} className="bg-green-600 text-white font-black py-4 px-8 rounded-xl hover:bg-green-700 shadow-lg transform active:scale-95 text-lg w-full sm:w-auto">
-                                                        <i className="fas fa-check-circle mr-2"></i> APROVAR (+50 pts)
-                                                    </button>
                                                 </div>
-                                            )
-                                        })
-                                    })()}
-                                </div>
-                            )}
-
-                            {tab === 'status' && (
-                                <div>
-                                    <h2 className="text-2xl font-black text-brand-blue mb-6">Gestão Completa de Leituras</h2>
-                                    <div className="overflow-x-auto rounded-xl border-2 border-gray-200 shadow-sm">
-                                        <table className="w-full text-left border-collapse bg-white">
-                                            <thead>
-                                                <tr className="bg-gray-100 border-b-2">
-                                                    <th className="p-4 font-black text-gray-700 text-lg">Leitor</th>
-                                                    <th className="p-4 font-black text-gray-700 text-lg">Livro</th>
-                                                    <th className="p-4 font-black text-gray-700 text-lg">Status no Sistema</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                {activities.filter(a => a.type === 'book').length === 0 ? 
-                                                    <tr><td colSpan="3" className="p-8 text-center text-gray-500 font-bold text-lg">Nenhuma leitura registrada.</td></tr> :
-                                                    activities.filter(a => a.type === 'book').map(book => {
-                                                    const u = users.find(usr => usr.dbId === book.userId);
-                                                    return (
-                                                        <tr key={book.dbId} className="border-b hover:bg-gray-50 transition">
-                                                            <td className="p-4 font-black text-gray-800">{u ? u.nome : 'Excluído'} <br/><span className="text-sm font-bold text-gray-500 bg-gray-200 px-2 rounded mt-1 inline-block">{u ? u.registro : '---'}</span></td>
-                                                            <td className="p-4 font-bold text-gray-700 text-lg">{book.title}</td>
-                                                            <td className="p-4 font-black">
-                                                                <span className={`px-4 py-2 rounded-lg text-sm uppercase border shadow-sm ${
-                                                                    book.status === 'Lendo' || book.status === 'pending' ? 'bg-gray-100 text-gray-700 border-gray-300' :
-                                                                    book.status === 'Lido' ? 'bg-blue-100 text-blue-800 border-blue-300' :
-                                                                    book.status === 'Agendado' ? 'bg-orange-100 text-orange-800 border-orange-300' :
-                                                                    book.status === 'Resumo Aprovado' || book.status === 'approved' ? 'bg-green-100 text-green-800 border-green-400' : 'bg-gray-100'
-                                                                }`}>
-                                                                    {tStatus(book.status)}
-                                                                </span>
-                                                            </td>
-                                                        </tr>
-                                                    )
-                                                })}
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                </div>
-                            )}
-
-                            {tab === 'eventos' && (
-                                <div className="max-w-md">
-                                    <h2 className="text-2xl font-black text-brand-blue mb-4">Check-in de Evento</h2>
-                                    <p className="text-gray-600 font-bold mb-6 text-lg">Adiciona 30 pontos ao leitor por participação.</p>
-                                    <form onSubmit={handleRegisterEvent} className="space-y-4">
-                                        <input type="text" placeholder="CPF ou Registro do Leitor" required value={eventData.cpf} onChange={e=>setEventData({...eventData, cpf: e.target.value})} className="w-full p-4 border-2 rounded-xl bg-gray-50 font-bold outline-none focus:border-brand-blue text-lg" />
-                                        <input type="text" placeholder="Nome do Evento (ex: Roda de Leitura)" required value={eventData.nomeEvento} onChange={e=>setEventData({...eventData, nomeEvento: e.target.value})} className="w-full p-4 border-2 rounded-xl bg-gray-50 font-bold outline-none focus:border-brand-blue text-lg" />
-                                        <button type="submit" className="w-full bg-brand-blue text-white font-black text-xl py-5 rounded-xl shadow-lg hover:bg-opacity-90 transform active:scale-95">LANÇAR 30 PONTOS</button>
-                                    </form>
+                                                <button onClick={() => {
+                                                    const promise = act.type === 'book' ? db.collection("activities").doc(act.dbId).update({ status: 'Resumo Aprovado', points: 60 }) : db.collection("activities").doc(act.dbId).update({ status: 'approved' });
+                                                    promise.then(() => showMsg('Aprovado com sucesso!'));
+                                                }} className="bg-green-500 text-white font-black py-3 px-6 rounded-xl hover:bg-green-600 shadow-sm text-xs uppercase w-full sm:w-auto"><i className="fas fa-check mr-2"></i> Aprovar</button>
+                                            </div>
+                                        )
+                                    })}
                                 </div>
                             )}
 
                             {tab === 'leitores' && (
-                                <div>
-                                    <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 mb-6">
-                                        <h2 className="text-2xl font-black text-brand-blue">Controle de Leitores</h2>
-                                        <button onClick={handleExportExcel} className="bg-green-600 text-white font-black px-8 py-4 rounded-xl shadow-lg hover:bg-green-700 flex items-center justify-center transform active:scale-95 text-lg"><i className="fas fa-file-excel mr-2 text-2xl"></i> Exportar Banco (.xlsx)</button>
-                                    </div>
-                                    <div className="overflow-x-auto rounded-xl border-2 border-gray-200 shadow-sm">
-                                        <table className="w-full text-left border-collapse bg-white">
-                                            <thead>
-                                                <tr className="bg-gray-100 border-b-2">
-                                                    <th className="p-4 font-black text-gray-700">Foto</th>
-                                                    <th className="p-4 font-black text-gray-700">Leitor / Contato</th>
-                                                    <th className="p-4 font-black text-gray-700">Responsável</th>
-                                                    <th className="p-4 font-black text-gray-700">Ações</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                {users.map(u => (
-                                                    <tr key={u.dbId} className="border-b hover:bg-gray-50">
-                                                        <td className="p-4"><img src={u.foto} className="w-14 h-14 rounded-full object-cover border-2 border-brand-blue shadow-sm"/></td>
-                                                        <td className="p-4"><p className="font-black text-gray-800 text-lg">{u.nome}</p><p className="text-sm text-gray-600 font-bold mt-1 bg-gray-200 inline-block px-2 py-1 rounded shadow-inner">{u.registro} | {u.telefone}</p></td>
-                                                        <td className="p-4 text-sm font-bold text-gray-600">{u.respNome ? `${u.respNome} (${u.respTel})` : 'Maior de Idade'}</td>
-                                                        <td className="p-4">
-                                                            <button onClick={() => setDeleteConfirm(u.dbId)} className="bg-red-100 text-red-700 font-black px-4 py-3 rounded-lg hover:bg-red-200 text-sm shadow-sm border border-red-200"><i className="fas fa-trash-alt mr-1"></i> Excluir</button>
-                                                        </td>
-                                                    </tr>
-                                                ))}
-                                            </tbody>
-                                        </table>
-                                    </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                                    {users.map(u => (
+                                        <div key={u.dbId} onClick={() => setSelectedUser(u)} className="p-4 border border-gray-200 rounded-xl cursor-pointer hover:border-brand-blue flex items-center gap-4 bg-gray-50 hover:bg-blue-50 transition shadow-sm">
+                                            <img src={u.foto} className="w-12 h-12 rounded-full object-cover border-2 border-white shadow-sm"/>
+                                            <div className="overflow-hidden">
+                                                <p className="font-black text-brand-dark text-sm truncate">{u.nome}</p>
+                                                <p className="text-[10px] font-bold text-gray-500 bg-white px-2 py-0.5 rounded border mt-1 inline-block">{u.registro}</p>
+                                            </div>
+                                        </div>
+                                    ))}
                                 </div>
                             )}
 
                             {tab === 'ranking' && (
-                                <div>
-                                    <h2 className="text-2xl font-black text-brand-blue mb-6">Ranking Geral Oficial</h2>
-                                    <div className="space-y-4">
-                                        {ranking.length === 0 ? <p className="text-gray-500 font-bold p-8 text-center text-lg">Nenhum leitor registrado ainda.</p> :
-                                         ranking.map((u, i) => (
-                                            <div key={u.dbId} className={`flex justify-between items-center p-5 border-2 rounded-xl shadow-sm ${i===0?'bg-yellow-50 border-yellow-400':i===1?'bg-gray-50 border-gray-300':i===2?'bg-orange-50 border-orange-300':'bg-white'}`}>
-                                                <div className="flex items-center gap-5">
-                                                    <span className={`text-4xl font-black w-12 text-center ${i===0?'text-yellow-500':i===1?'text-gray-400':i===2?'text-orange-500':'text-gray-400'}`}>{i+1}º</span>
-                                                    <img src={u.foto} className="w-16 h-16 rounded-full object-cover border-4 border-white shadow-md"/>
-                                                    <div><p className="font-black text-gray-800 text-xl">{u.nome}</p><p className="text-sm text-gray-600 font-bold">{u.registro}</p></div>
-                                                </div>
-                                                <div className="font-black text-3xl text-brand-blue bg-blue-50 px-6 py-3 rounded-xl border-2 border-blue-200 shadow-inner">{u.points} pts</div>
-                                            </div>
-                                        ))}
-                                    </div>
+                                <div className="overflow-x-auto rounded-xl border border-gray-200 shadow-sm">
+                                    <table className="w-full text-left bg-white">
+                                        <thead><tr className="bg-gray-100 border-b text-[10px] font-bold text-gray-500 uppercase tracking-wider"><th className="p-4">Pos</th><th className="p-4">Leitor</th><th className="p-4">Registro</th><th className="p-4 text-right">Pontuação</th></tr></thead>
+                                        <tbody>
+                                            {ranking.map((u, i) => (
+                                                <tr key={u.dbId} className="border-b hover:bg-gray-50">
+                                                    <td className="p-4 font-black text-gray-400 text-sm">{i+1}º</td>
+                                                    <td className="p-4 font-black text-brand-dark text-sm">{u.nome}</td>
+                                                    <td className="p-4 text-xs font-bold text-gray-500">{u.registro}</td>
+                                                    <td className="p-4 text-right font-black text-brand-blue text-lg">{u.points} pts</td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
                                 </div>
                             )}
                         </div>
+
+                        {/* Ficha Completa e Edição do Administrador */}
+                        {selectedUser && (
+                            <div className="fixed inset-0 bg-brand-dark bg-opacity-90 flex items-center justify-center p-4 z-50">
+                                <div className="bg-gray-100 rounded-2xl w-full max-w-4xl max-h-[95vh] overflow-y-auto relative custom-scrollbar shadow-2xl flex flex-col">
+                                    <div className="bg-brand-blue p-6 sticky top-0 z-10 flex justify-between items-start shadow-md rounded-t-2xl">
+                                        <div className="flex gap-4 items-center">
+                                            <img src={selectedUser.foto} className="w-16 h-16 rounded-full border-4 border-brand-yellow object-cover shadow-sm"/>
+                                            <div className="text-white">
+                                                <h2 className="font-black text-xl">{selectedUser.nome}</h2>
+                                                <p className="text-[10px] font-bold text-brand-yellow uppercase tracking-widest mt-1">Inscrito: {selectedUser.createdAt ? new Date(selectedUser.createdAt).toLocaleDateString('pt-BR') : '--/--/----'}</p>
+                                            </div>
+                                        </div>
+                                        <button onClick={()=>setSelectedUser(null)} className="w-10 h-10 bg-white bg-opacity-20 hover:bg-red-500 text-white rounded-full flex items-center justify-center transition shadow-sm font-black text-lg"><i className="fas fa-times"></i></button>
+                                    </div>
+                                    
+                                    <div className="p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+                                        <div className="lg:col-span-1 space-y-4">
+                                            <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
+                                                <h3 className="font-black text-[10px] text-gray-500 uppercase tracking-widest mb-3 border-b pb-2">Dados do Leitor (Leitura)</h3>
+                                                <p className="text-xs font-bold text-brand-dark mb-1">CPF: <span className="font-normal text-gray-600">{selectedUser.documento}</span></p>
+                                                <p className="text-xs font-bold text-brand-dark mb-1">Registro: <span className="font-normal text-gray-600">{selectedUser.registro}</span></p>
+                                                <p className="text-xs font-bold text-brand-dark mb-1">Nascimento: <span className="font-normal text-gray-600">{new Date(selectedUser.nascimento).toLocaleDateString('pt-BR')} ({selectedUser.idade} anos)</span></p>
+                                                <p className="text-xs font-bold text-brand-dark mb-1">Contato: <span className="font-normal text-gray-600">{selectedUser.telefone}</span></p>
+                                                {selectedUser.idade < 18 && (
+                                                    <div className="mt-3 pt-3 border-t">
+                                                        <p className="text-[10px] font-black text-orange-600 uppercase">Responsável: {selectedUser.respNome}</p>
+                                                        <p className="text-[10px] font-bold text-gray-500">CPF: {selectedUser.respDoc} | Tel: {selectedUser.respTel}</p>
+                                                    </div>
+                                                )}
+                                            </div>
+                                            
+                                            <form onSubmit={(e) => { 
+                                                e.preventDefault(); 
+                                                db.collection("activities").add({ userId: selectedUser.dbId, type: 'infraction', title: e.target.motivo.value, points: parseInt(e.target.pts.value), status: 'approved', date: new Date().toISOString() }).then(()=>showMsg('Ajuste salvo.')); 
+                                                e.target.reset(); 
+                                            }} className="bg-white p-5 rounded-xl border-l-4 border-red-500 shadow-sm">
+                                                <h3 className="font-black text-red-700 text-xs uppercase mb-3"><i className="fas fa-balance-scale mr-1"></i> Ajustar Pontos / Advertência</h3>
+                                                <p className="text-[10px] text-gray-500 mb-3 font-bold">Use -10 para retirar, ou 10 para dar bônus.</p>
+                                                <input type="number" name="pts" placeholder="Ex: -10" required className="w-full p-3 mb-2 text-sm border border-gray-200 rounded-lg outline-none font-bold bg-gray-50" />
+                                                <input type="text" name="motivo" placeholder="Motivo da advertência..." required className="w-full p-3 mb-3 text-sm border border-gray-200 rounded-lg outline-none font-bold bg-gray-50" />
+                                                <button type="submit" className="w-full bg-red-600 text-white font-black py-3 rounded-lg text-xs uppercase tracking-wider shadow-sm hover:bg-red-700">Aplicar Ajuste</button>
+                                            </form>
+                                        </div>
+                                        
+                                        <div className="lg:col-span-2">
+                                            <h3 className="font-black text-[10px] text-gray-500 uppercase tracking-widest mb-3 border-b pb-2">Atividades Geradas (Edição)</h3>
+                                            <div className="space-y-3 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
+                                                {activities.filter(a=>a.userId === selectedUser.dbId).length === 0 ? <p className="text-xs text-gray-400 font-bold p-4 bg-white rounded-xl border border-dashed">Sem histórico.</p> :
+                                                 activities.filter(a=>a.userId===selectedUser.dbId).sort((a,b) => new Date(b.date || b.startTime || 0) - new Date(a.date || a.startTime || 0)).map(act => (
+                                                    <div key={act.dbId} className="p-4 bg-white border border-gray-200 rounded-xl shadow-sm relative">
+                                                        <button onClick={() => { if(window.confirm('Certeza que deseja excluir essa atividade e seus pontos?')) db.collection("activities").doc(act.dbId).delete().then(()=>showMsg('Excluído.')); }} className="absolute top-4 right-4 text-red-400 hover:text-red-600"><i className="fas fa-trash-alt"></i></button>
+                                                        <p className="font-black text-sm text-brand-dark w-11/12">{act.title}</p>
+                                                        <div className="flex flex-wrap gap-2 mt-2 mb-3">
+                                                            <span className="text-[9px] font-black uppercase bg-gray-100 text-gray-600 px-2 py-0.5 rounded border">{tType(act.type)}</span>
+                                                            <span className="text-[9px] font-black uppercase text-gray-600 bg-white px-2 py-0.5 rounded border">{tStatus(act.status)}</span>
+                                                            <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded border ${act.points < 0 ? 'bg-red-100 text-red-700' : 'bg-blue-50 text-blue-800'}`}>PONTOS: {act.points || (act.type==='book' && act.status!=='Resumo Aprovado'?10:0)}</span>
+                                                        </div>
+                                                        <div className="text-[10px] text-gray-500 bg-gray-50 p-3 rounded-lg border border-gray-100 font-bold font-mono">
+                                                            <p><i className="fas fa-calendar mr-1"></i> Data Ref: {act.date ? new Date(act.date).toLocaleString('pt-BR') : (act.startTime ? new Date(act.startTime).toLocaleString('pt-BR') : (act.scheduleDate ? `${new Date(act.scheduleDate).toLocaleDateString()} ${act.scheduleTime}` : '---'))}</p>
+                                                            {act.endTime && <p><i className="fas fa-stopwatch mr-1"></i> Finalizado: {new Date(act.endTime).toLocaleString('pt-BR')}</p>}
+                                                            {act.minutes && <p className="text-brand-blue mt-1"><i className="fas fa-hourglass-half mr-1"></i> Duração: {act.minutes} Minutos</p>}
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div className="p-6 mt-auto">
+                                        <button onClick={()=>setSelectedUser(null)} className="w-full bg-brand-dark text-white font-black py-4 rounded-xl shadow-lg uppercase text-sm tracking-wider flex items-center justify-center gap-2 hover:bg-brand-blue transition"><i className="fas fa-arrow-left"></i> VOLTAR PARA O PAINEL</button>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
                     </main>
                 </div>
             );
