@@ -7,13 +7,15 @@
     
     <!-- Servidores ultrarrápidos e estáveis (Cloudflare) -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/17.0.2/umd/react.production.min.js"></script>
     <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/17.0.2/umd/react-dom.production.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.22.20/babel.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <!-- Planilhas Excel robustas -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 
-    <!-- Firebase Compat SDK -->
+    <!-- Firebase Compat SDK (Máxima estabilidade) -->
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
 
@@ -29,14 +31,12 @@
             }
         }
     </script>
-
     <style>
         body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; overflow-x: hidden; }
         .hide-scroll::-webkit-scrollbar { display: none; }
         .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px;}
         .custom-scrollbar::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 4px; }
         .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
-        
         /* Efeito de Rede de Pesca (Fundo) */
         canvas#netCanvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; background: linear-gradient(135deg, #003b49 0%, #001f27 100%); }
     </style>
@@ -65,7 +65,6 @@
     <script type="text/babel" data-presets="react">
         const { useState, useEffect, useRef } = React;
 
-        // Chaves Oficiais do Banco de Dados Firebase
         const firebaseConfig = {
             apiKey: "AIzaSyBjGF-lwJt1Lk7zlEZou42zQRiUOfPlh24",
             authDomain: "redes-literarias-rso.firebaseapp.com",
@@ -80,12 +79,8 @@
         let firebaseInitError = null;
 
         try {
-            if (typeof firebase === 'undefined') {
-                throw new Error("Servidor do Google Firebase bloqueado pela internet.");
-            }
-            if (!firebase.apps.length) {
-                firebase.initializeApp(firebaseConfig);
-            }
+            if (typeof firebase === 'undefined') throw new Error("Servidor do Google Firebase bloqueado pela internet.");
+            if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
             db = firebase.firestore();
         } catch (error) {
             console.error("Erro Crítico no Firebase:", error);
@@ -95,22 +90,16 @@
         const tStatus = (s) => {
             if(!s) return 'Pendente';
             const map = {
-                'pending': 'Agendado/Pendente',
-                'approved': 'Aprovado',
-                'active': 'Lendo na Biblioteca',
-                'blocked': 'Bloqueado',
-                'lendo': 'Lendo',
-                'lido': 'Lido',
-                'agendado': 'Agendado',
-                'resumo aprovado': 'Resumo Aprovado',
-                'em andamento': 'Lendo na Biblioteca'
+                'pending': 'Agendado', 'approved': 'Aprovado', 'active': 'Lendo na Biblioteca',
+                'blocked': 'Bloqueado', 'lendo': 'Lendo', 'lido': 'Lido',
+                'agendado': 'Agendado', 'resumo aprovado': 'Resumo Aprovado', 'em andamento': 'Lendo na Biblioteca'
             };
             return map[s.toLowerCase()] || s;
         };
 
         const tType = (t) => {
             if(!t) return '';
-            const map = { 'book': 'Livro', 'summary': 'Resumo', 'event': 'Evento', 'checkin': 'Presença', 'infraction': 'Ajuste de Pontos' };
+            const map = { 'book': 'Livro', 'summary': 'Resumo', 'event': 'Evento', 'checkin': 'Presença', 'infraction': 'Punição / Ajuste' };
             return map[t.toLowerCase()] || t;
         };
 
@@ -122,14 +111,13 @@
             );
         });
 
-        // Efeito de Fundo - Rede de Pesca (Fishing Net)
         const FishingNetBackground = () => {
             useEffect(() => {
                 const canvas = document.getElementById('netCanvas');
                 if(!canvas) return;
                 const ctx = canvas.getContext('2d');
                 let particles = [];
-                const numParticles = window.innerWidth < 768 ? 50 : 100;
+                const numParticles = window.innerWidth < 768 ? 40 : 80;
                 
                 const resize = () => { canvas.width = window.innerWidth; canvas.height = window.innerHeight; };
                 window.addEventListener('resize', resize);
@@ -137,26 +125,22 @@
                 
                 class Particle {
                     constructor() {
-                        // Rede sendo lançada a partir da base
                         this.x = Math.random() * canvas.width;
                         this.y = (Math.random() * canvas.height * 0.5) + (canvas.height * 0.5); 
                         this.vx = (Math.random() - 0.5) * 0.8;
-                        this.vy = (Math.random() - 0.8) * 0.8; // Tendência para cima
+                        this.vy = (Math.random() - 0.8) * 0.8;
                         this.radius = Math.random() * 2 + 1;
                     }
                     update() {
                         this.x += this.vx; this.y += this.vy;
-                        // Movimento suave de onda simulando a água/rede
                         this.vx += Math.sin(this.y * 0.01) * 0.01;
                         if (this.x < 0 || this.x > canvas.width) this.vx = -this.vx;
                         if (this.y < 0) { this.y = canvas.height; this.vy = (Math.random() - 0.8) * 0.8; }
                         if (this.y > canvas.height) this.vy = -this.vy;
                     }
                     draw() {
-                        ctx.beginPath(); 
-                        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
-                        ctx.fillStyle = '#f8b417'; 
-                        ctx.fill();
+                        ctx.beginPath(); ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                        ctx.fillStyle = '#f8b417'; ctx.fill();
                     }
                 }
                 
@@ -165,19 +149,14 @@
                 const animate = () => {
                     ctx.clearRect(0, 0, canvas.width, canvas.height);
                     for (let i = 0; i < particles.length; i++) {
-                        particles[i].update(); 
-                        particles[i].draw();
+                        particles[i].update(); particles[i].draw();
                         for (let j = i + 1; j < particles.length; j++) {
                             const dx = particles[i].x - particles[j].x;
                             const dy = particles[i].y - particles[j].y;
                             const dist = Math.sqrt(dx * dx + dy * dy);
-                            if (dist < 120) {
-                                ctx.beginPath(); 
-                                ctx.moveTo(particles[i].x, particles[i].y); 
-                                ctx.lineTo(particles[j].x, particles[j].y);
-                                ctx.strokeStyle = `rgba(255, 255, 255, ${0.3 - dist/400})`; 
-                                ctx.lineWidth = 0.8; 
-                                ctx.stroke();
+                            if (dist < 130) {
+                                ctx.beginPath(); ctx.moveTo(particles[i].x, particles[i].y); ctx.lineTo(particles[j].x, particles[j].y);
+                                ctx.strokeStyle = `rgba(255, 255, 255, ${0.3 - dist/400})`; ctx.lineWidth = 0.8; ctx.stroke();
                             }
                         }
                     }
@@ -190,25 +169,16 @@
         };
 
         class ErrorBoundary extends React.Component {
-            constructor(props) {
-                super(props);
-                this.state = { hasError: false, errorInfo: null };
-            }
+            constructor(props) { super(props); this.state = { hasError: false, errorInfo: null }; }
             static getDerivedStateFromError(error) { return { hasError: true }; }
-            componentDidCatch(error, errorInfo) {
-                console.error("Erro capturado:", error, errorInfo);
-                this.setState({ errorInfo: error.toString() });
-            }
+            componentDidCatch(error, errorInfo) { this.setState({ errorInfo: error.toString() }); }
             render() {
                 if (this.state.hasError) {
                     return (
                         <div className="min-h-screen flex flex-col items-center justify-center bg-red-50 p-6 text-center">
                             <i className="fas fa-exclamation-triangle text-red-500 text-6xl mb-4"></i>
                             <h1 className="text-2xl font-black text-red-800 mb-2">Pequeno erro contornado!</h1>
-                            <p className="text-red-600 font-medium mb-6">Seus dados estão 100% seguros. Apenas ocorreu um conflito visual.</p>
-                            <div className="bg-white p-4 rounded-xl border border-red-200 text-left text-sm text-gray-700 w-full max-w-lg overflow-auto mb-6">
-                                {this.state.errorInfo}
-                            </div>
+                            <p className="text-red-600 font-medium mb-6">Seus dados estão 100% seguros.</p>
                             <button onClick={() => window.location.reload()} className="bg-red-600 text-white font-bold py-3 px-8 rounded-xl shadow-lg hover:bg-red-700">Recarregar Página</button>
                         </div>
                     );
@@ -222,38 +192,31 @@
             const [currentUser, setCurrentUser] = useState(null);
             const [users, setUsers] = useState([]);
             const [activities, setActivities] = useState([]);
+            const [settings, setSettings] = useState({ isRegistrationOpen: true, winner: null });
             const [loading, setLoading] = useState(true);
             const [dbError, setDbError] = useState(false);
 
             useEffect(() => {
-                if (firebaseInitError || !db) {
-                    setDbError(true);
-                    setLoading(false);
-                    return;
-                }
+                if (firebaseInitError || !db) { setDbError(true); setLoading(false); return; }
 
                 const unsubscribeUsers = db.collection("users").onSnapshot(snapshot => {
-                    const usersData = snapshot.docs.map(doc => ({ dbId: doc.id, ...doc.data() }));
-                    setUsers(usersData);
-                }, err => {
-                    console.error("Erro users:", err);
-                    setDbError(true);
-                    setLoading(false);
-                });
+                    setUsers(snapshot.docs.map(doc => ({ dbId: doc.id, ...doc.data() })));
+                }, err => { setDbError(true); setLoading(false); });
 
                 const unsubscribeActivities = db.collection("activities").onSnapshot(snapshot => {
-                    const actData = snapshot.docs.map(doc => ({ dbId: doc.id, ...doc.data() }));
-                    setActivities(actData);
+                    setActivities(snapshot.docs.map(doc => ({ dbId: doc.id, ...doc.data() })));
                     setLoading(false);
-                }, err => {
-                    console.error("Erro activities:", err);
-                    setDbError(true);
-                    setLoading(false);
-                });
+                }, err => { setDbError(true); setLoading(false); });
+
+                const unsubscribeSettings = db.collection("settings").doc("global").onSnapshot(doc => {
+                    if(doc.exists) setSettings(doc.data());
+                    else db.collection("settings").doc("global").set({ isRegistrationOpen: true, winner: null });
+                }, err => console.log("Erro Settings", err));
 
                 return () => {
                     if(unsubscribeUsers) unsubscribeUsers();
                     if(unsubscribeActivities) unsubscribeActivities();
+                    if(unsubscribeSettings) unsubscribeSettings();
                 };
             }, []);
 
@@ -267,48 +230,37 @@
             );
 
             if (loading) return (
-                <div className="min-h-screen flex flex-col items-center justify-center bg-brand-blue text-white font-bold text-xl">
-                    <i className="fas fa-spinner fa-spin text-4xl mb-4 text-brand-yellow"></i> 
-                    Conectando ao Cofre de Dados da Biblioteca...
+                <div className="min-h-screen flex flex-col items-center justify-center bg-brand-blue text-white font-bold text-xl relative">
+                    <FishingNetBackground />
+                    <i className="fas fa-spinner fa-spin text-4xl mb-4 text-brand-yellow z-10"></i> 
+                    <span className="z-10">Conectando ao Banco de Dados...</span>
                 </div>
             );
 
-            if (view === 'login') return <LoginScreen setView={setView} users={users} setCurrentUser={setCurrentUser} />;
-            if (view === 'register') return <RegisterScreen setView={setView} db={db} />;
-            if (view === 'user') return <UserDashboard user={currentUser} setView={setView} activities={activities} db={db} />;
-            if (view === 'admin') return <AdminDashboard setView={setView} users={users} activities={activities} db={db} />;
+            if (view === 'login') return <LoginScreen setView={setView} users={users} setCurrentUser={setCurrentUser} settings={settings} />;
+            if (view === 'register') return <RegisterScreen setView={setView} db={db} settings={settings} />;
+            if (view === 'user') return <UserDashboard user={currentUser} setView={setView} activities={activities} db={db} settings={settings} users={users} />;
+            if (view === 'admin') return <AdminDashboard setView={setView} users={users} activities={activities} db={db} settings={settings} />;
             
             return <div>Erro de Rota</div>;
         }
 
-        function LoginScreen({ setView, users, setCurrentUser }) {
+        function LoginScreen({ setView, users, setCurrentUser, settings }) {
             const [mode, setMode] = useState('user');
             const [loginData, setLoginData] = useState('');
             const [email, setEmail] = useState('');
             const [password, setPassword] = useState('');
             const [msg, setMsg] = useState('');
-            
-            // Prazo Estendido: 20 de Agosto de 2026
-            const deadline = new Date('2026-08-20T16:52:00');
-            const now = new Date();
-            const isOpen = now.getTime() <= deadline.getTime();
 
             const handleLogin = (e) => {
-                e.preventDefault();
-                setMsg('');
+                e.preventDefault(); setMsg('');
                 if (mode === 'admin') {
-                    if (email === 'bibliotecaderemanso@gmail.com' && password === 'Rso.redes.2026#') {
-                        setView('admin');
-                    } else {
-                        setMsg('Credenciais de administrador incorretas.');
-                    }
+                    if (email === 'bibliotecaderemanso@gmail.com' && password === 'Rso.redes.2026#') setView('admin');
+                    else setMsg('Credenciais de administrador incorretas.');
                 } else {
                     const user = users.find(u => u.registro === loginData || u.documento === loginData);
                     if (user) {
-                        if (user.status === 'blocked') {
-                            setMsg('Sua conta foi suspensa pela administração.');
-                            return;
-                        }
+                        if (user.status === 'blocked') { setMsg('Sua conta foi suspensa pela administração.'); return; }
                         setCurrentUser(user);
                         setView('user');
                     } else {
@@ -322,8 +274,8 @@
                     <FishingNetBackground />
                     <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border border-gray-200 z-10">
                         <div className="p-8 bg-white text-center shadow-sm relative">
-                            <div className="w-32 h-32 mx-auto bg-white rounded-full flex items-center justify-center mb-4 p-2 shadow-lg border-4 border-brand-yellow">
-                                <img src="Redes literárias_Biblioteca (1).png" alt="Logo" className="w-full h-full object-contain rounded-full" onError={(e) => { e.target.onerror = null; e.target.parentElement.innerHTML = '<i class="fas fa-book-reader text-brand-blue text-4xl"></i>'; }} />
+                            <div className="w-32 h-32 mx-auto bg-white rounded-full flex items-center justify-center mb-4 shadow-lg border-4 border-brand-yellow overflow-hidden">
+                                <img src="Redes literárias_Biblioteca (1).png" alt="Logo" className="w-full h-full object-cover" onError={(e) => { e.target.onerror = null; e.target.parentElement.innerHTML = '<i class="fas fa-book-reader text-brand-blue text-4xl"></i>'; }} />
                             </div>
                             <h1 className="text-2xl font-black text-brand-blue">Desafio Redes Literárias</h1>
                             <p className="text-sm mt-1 text-gray-500 font-bold uppercase tracking-wider">Biblioteca Délio Ledoux</p>
@@ -362,7 +314,7 @@
 
                             {mode === 'user' && (
                                 <div className="mt-8 text-center border-t border-gray-200 pt-6">
-                                    {isOpen ? (
+                                    {settings.isRegistrationOpen ? (
                                         <>
                                             <p className="text-sm font-bold text-gray-500 mb-3">Ainda não participa do desafio?</p>
                                             <button onClick={() => setView('register')} type="button" className="w-full bg-brand-yellow text-brand-dark font-black py-4 rounded-xl hover:bg-yellow-500 shadow-md transform active:scale-95 transition text-lg">
@@ -382,41 +334,21 @@
             );
         }
 
-        function RegisterScreen({ setView, db }) {
+        function RegisterScreen({ setView, db, settings }) {
             const [form, setForm] = useState({ nome: '', documento: '', nascimento: '', endereco: '', telefone: '', respNome: '', respDoc: '', respTel: '' });
             const [foto, setFoto] = useState(null);
             const [msg, setMsg] = useState('');
             const [loading, setLoading] = useState(false);
             const [successData, setSuccessData] = useState(null);
-            const [timeLeft, setTimeLeft] = useState('');
             
-            const deadline = new Date('2026-08-20T16:52:00').getTime();
-
-            useEffect(() => {
-                const timer = setInterval(() => {
-                    const now = new Date().getTime();
-                    const distance = deadline - now;
-                    if (distance < 0) { 
-                        clearInterval(timer); 
-                        setTimeLeft('Encerrado'); 
-                        return; 
-                    }
-                    const d = Math.floor(distance / (1000 * 60 * 60 * 24));
-                    const h = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-                    const m = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
-                    const s = Math.floor((distance % (1000 * 60)) / 1000);
-                    setTimeLeft(`${d}d ${h}h ${m}m ${s}s`);
-                }, 1000);
-                return () => clearInterval(timer);
-            }, []);
-            
-            if (timeLeft === 'Encerrado') {
+            if (!settings.isRegistrationOpen && !successData) {
                 return (
                     <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
                         <div className="bg-white p-8 rounded-3xl shadow-xl max-w-md text-center border-t-8 border-red-500">
                             <i className="fas fa-clock text-6xl text-red-500 mb-4"></i>
                             <h2 className="text-2xl font-black text-gray-800 mb-2">Inscrições Encerradas</h2>
-                            <button onClick={() => setView('login')} className="w-full bg-brand-blue text-white font-black py-4 rounded-xl hover:bg-opacity-90 mt-6">Voltar ao Início</button>
+                            <p className="text-gray-500 font-bold mb-6">O prazo de inscrições foi fechado pela administração.</p>
+                            <button onClick={() => setView('login')} className="w-full bg-brand-blue text-white font-black py-4 rounded-xl hover:bg-opacity-90">Voltar ao Início</button>
                         </div>
                     </div>
                 );
@@ -425,10 +357,7 @@
             const handleImage = (e) => {
                 const file = e.target.files[0];
                 if (file) {
-                    if (!file.type.startsWith('image/')) {
-                        setMsg('Por favor, envie apenas arquivos de imagem.');
-                        return;
-                    }
+                    if (!file.type.startsWith('image/')) return setMsg('Por favor, envie apenas imagens.');
                     const reader = new FileReader();
                     reader.onload = (event) => {
                         const img = new Image();
@@ -439,24 +368,20 @@
                             if (width > height) { if (width > MAX_WIDTH) { height = Math.round(height *= MAX_WIDTH / width); width = MAX_WIDTH; } } 
                             else { if (height > MAX_HEIGHT) { width = Math.round(width *= MAX_HEIGHT / height); height = MAX_HEIGHT; } }
                             canvas.width = width; canvas.height = height;
-                            const ctx = canvas.getContext('2d');
-                            ctx.drawImage(img, 0, 0, width, height);
+                            const ctx = canvas.getContext('2d'); ctx.drawImage(img, 0, 0, width, height);
                             setFoto(canvas.toDataURL('image/jpeg', 0.7));
                         };
-                        img.onerror = () => setMsg('Erro ao ler a imagem.');
-                        img.src = event.target.result;
+                        img.onerror = () => setMsg('Erro ao ler a imagem.'); img.src = event.target.result;
                     };
                     reader.readAsDataURL(file);
                 }
             };
 
             const handleSubmit = (e) => {
-                e.preventDefault();
-                setMsg('');
+                e.preventDefault(); setMsg('');
                 const parts = form.nascimento.split('-');
                 if(parts.length !== 3) return setMsg('Formato de data inválido.');
-                const nasc = new Date(parts[0], parts[1]-1, parts[2]);
-                const today = new Date();
+                const nasc = new Date(parts[0], parts[1]-1, parts[2]); const today = new Date();
                 let age = today.getFullYear() - nasc.getFullYear();
                 const m = today.getMonth() - nasc.getMonth();
                 if (m < 0 || (m === 0 && today.getDate() < nasc.getDate())) age--;
@@ -471,13 +396,14 @@
                 db.collection("users").add({
                     ...form, foto, idade: age, registro, status: 'active', createdAt: new Date().toISOString()
                 }).then(() => setSuccessData(registro))
-                  .catch(err => { console.error(err); setMsg('Erro ao salvar.'); setLoading(false); });
+                  .catch(err => { console.error(err); setMsg('Erro ao salvar. Verifique a internet.'); setLoading(false); });
             };
 
             if (successData) {
                 return (
-                    <div className="min-h-screen bg-gray-100 p-4 flex items-center justify-center">
-                        <div className="bg-white rounded-3xl shadow-2xl p-8 text-center max-w-md border-t-8 border-green-500">
+                    <div className="min-h-screen bg-gray-100 p-4 flex items-center justify-center relative">
+                        <FishingNetBackground />
+                        <div className="bg-white rounded-3xl shadow-2xl p-8 text-center max-w-md border-t-8 border-green-500 z-10">
                             <i className="fas fa-check-circle text-6xl text-green-500 mb-4"></i>
                             <h2 className="text-2xl font-black text-gray-800 mb-4">Inscrição de Sucesso!</h2>
                             <p className="text-gray-600 font-medium mb-4">Anote agora mesmo o seu número de registro oficial:</p>
@@ -492,27 +418,16 @@
                 <div className="min-h-screen bg-gray-100 p-4 py-8 relative">
                     <FishingNetBackground />
                     <div className="max-w-2xl mx-auto bg-white rounded-3xl shadow-2xl p-6 md:p-8 border-t-8 border-brand-yellow relative z-10">
-                        <div className="flex justify-between items-center mb-6">
-                            <button onClick={() => setView('login')} className="text-gray-500 font-black hover:text-brand-blue bg-gray-100 px-4 py-2 rounded-lg"><i className="fas fa-arrow-left mr-2"></i> Voltar</button>
-                            <div className="bg-orange-100 text-orange-800 px-4 py-2 rounded-lg font-bold text-sm shadow-sm border border-orange-200">
-                                <i className="fas fa-clock mr-2"></i> Restam: {timeLeft}
-                            </div>
-                        </div>
+                        <button onClick={() => setView('login')} className="text-gray-500 font-black hover:text-brand-blue mb-6 bg-gray-100 px-4 py-2 rounded-lg"><i className="fas fa-arrow-left mr-2"></i> Voltar</button>
                         
                         <h2 className="text-3xl font-black text-brand-blue mb-8 text-center">Inscrição no Desafio</h2>
                         {msg && <div className="mb-6 p-4 bg-red-100 text-red-700 rounded-xl font-bold border-l-4 border-red-500 shadow-sm">{msg}</div>}
                         
                         <form onSubmit={handleSubmit} className="space-y-6">
                             <div className="bg-gray-50 p-6 rounded-2xl border-2 border-dashed border-gray-300 text-center">
-                                {foto ? (
-                                    <img src={foto} className="w-32 h-32 mx-auto rounded-full object-cover border-4 border-brand-yellow shadow-lg" />
-                                ) : (
-                                    <div className="w-32 h-32 mx-auto rounded-full bg-white flex items-center justify-center text-gray-300 mb-4 border border-gray-200 shadow-inner"><i className="fas fa-user-circle text-6xl"></i></div>
-                                )}
-                                <div className="flex flex-col sm:flex-row gap-3 justify-center mt-6">
-                                    <label className="bg-brand-blue text-white font-black py-3 px-6 rounded-xl cursor-pointer hover:bg-opacity-90 shadow-md">
-                                        <i className="fas fa-camera mr-2"></i> Anexar Foto <input type="file" accept="image/*" capture="user" onChange={handleImage} className="hidden" />
-                                    </label>
+                                {foto ? <img src={foto} className="w-32 h-32 mx-auto rounded-full object-cover border-4 border-brand-yellow shadow-lg" /> : <div className="w-32 h-32 mx-auto rounded-full bg-white flex items-center justify-center text-gray-300 mb-4 border border-gray-200 shadow-inner"><i className="fas fa-user-circle text-6xl"></i></div>}
+                                <div className="flex justify-center mt-6">
+                                    <label className="bg-brand-blue text-white font-black py-3 px-6 rounded-xl cursor-pointer hover:bg-opacity-90 shadow-md"><i className="fas fa-camera mr-2"></i> Anexar Foto <input type="file" accept="image/*" capture="user" onChange={handleImage} className="hidden" /></label>
                                 </div>
                             </div>
 
@@ -542,10 +457,10 @@
             );
         }
 
-        function UserDashboard({ user, setView, activities, db }) {
+        function UserDashboard({ user, setView, activities, db, settings, users }) {
             const [tab, setTab] = useState('home');
             const [msg, setMsg] = useState({ text: '', type: '' });
-            const [bookForm, setBookForm] = useState({ titulo: '', autor: '', ano: '', avaliacao: 5 });
+            const [bookForm, setBookForm] = useState({ titulo: '', autor: '', ano: '', avaliacao: 5, paginas: '' });
             const [scheduleData, setScheduleData] = useState({ bookId: '', date: '', time: '' });
             const [eventName, setEventName] = useState('');
             const [checkinLoading, setCheckinLoading] = useState(false);
@@ -555,17 +470,18 @@
             const myBooks = userActs.filter(a => a.type === 'book');
             const activeCheckin = userActs.find(a => a.type === 'checkin' && (a.status === 'active' || a.status === 'Em Andamento' || a.status === 'Lendo na Biblioteca' || a.status === 'pending'));
             
-            // Calculadora Matemática
+            // Lógica Completa de Pontos (+1 extra para > 100 páginas)
             const totalPoints = userActs.reduce((sum, act) => {
-                if (act.type === 'book' && (act.status === 'Lendo' || act.status === 'Lido' || act.status === 'Agendado' || act.status === 'pending')) return sum + 10;
+                if (act.type === 'book' && (act.status === 'Lendo' || act.status === 'Lido' || act.status === 'Agendado' || act.status === 'pending')) {
+                    return sum + (Number(act.pages) > 100 ? 11 : 10);
+                }
                 if (act.status === 'approved' || act.status === 'Resumo Aprovado') return sum + (Number(act.points) || 0);
-                if (act.type === 'infraction') return sum + (Number(act.points) || 0); // Ajuste
+                if (act.type === 'infraction') return sum + (Number(act.points) || 0); 
                 return sum;
             }, 0);
 
             const showMsg = (text, type = 'success') => { setMsg({ text, type }); setTimeout(() => setMsg({ text: '', type: '' }), 5000); };
 
-            // Efeito Trava 2h na Biblioteca
             useEffect(() => {
                 if(!activeCheckin) return;
                 const timer = setInterval(() => {
@@ -578,10 +494,7 @@
             const handleDownloadCard = () => {
                 if(cardRef.current) {
                     html2canvas(cardRef.current, { scale: 2, useCORS: true, backgroundColor: null }).then(canvas => {
-                        const link = document.createElement('a');
-                        link.download = `Carteirinha-${user.registro}.png`;
-                        link.href = canvas.toDataURL('image/png');
-                        link.click();
+                        const link = document.createElement('a'); link.download = `Carteirinha-${user.registro}.png`; link.href = canvas.toDataURL('image/png'); link.click();
                     });
                 }
             };
@@ -597,47 +510,39 @@
             const handleStartCheckin = async () => {
                 setCheckinLoading(true); showMsg("Acessando GPS...", "info");
                 const gps = await getGPS();
-                db.collection("activities").add({
-                    userId: user.dbId, type: 'checkin', status: 'Lendo na Biblioteca', startTime: new Date().toISOString(), title: 'Leitura Presencial', gps
-                }).then(() => { showMsg('Check-in realizado! (Máx: 2 horas)'); setCheckinLoading(false); })
-                  .catch(e => { showMsg('Erro de conexão.', 'error'); setCheckinLoading(false); });
+                db.collection("activities").add({ userId: user.dbId, type: 'checkin', status: 'Lendo na Biblioteca', startTime: new Date().toISOString(), title: 'Leitura Presencial', gps })
+                  .then(() => { showMsg('Check-in realizado! Limite max: 2 horas.'); setCheckinLoading(false); }).catch(e => { showMsg('Erro.', 'error'); setCheckinLoading(false); });
             };
 
             const handleStopCheckin = (forcedMins = null) => {
                 if (!activeCheckin) return;
                 setCheckinLoading(true);
-                const start = new Date(activeCheckin.startTime);
-                const end = new Date();
+                const start = new Date(activeCheckin.startTime); const end = new Date();
                 const diffMins = forcedMins !== null ? forcedMins : Math.min(120, Math.floor((end - start) / 60000));
                 const earnedPts = calculatePoints(diffMins);
                 
-                db.collection("activities").doc(activeCheckin.dbId).update({
-                    status: 'approved', endTime: end.toISOString(), minutes: diffMins, points: earnedPts
-                }).then(() => { showMsg(`Check-out feito! Duração: ${diffMins} min. Pontos: ${earnedPts}.`); setCheckinLoading(false); })
-                  .catch(e => { showMsg('Erro.', 'error'); setCheckinLoading(false); });
+                db.collection("activities").doc(activeCheckin.dbId).update({ status: 'approved', endTime: end.toISOString(), minutes: diffMins, points: earnedPts })
+                  .then(() => { showMsg(`Check-out feito! Duração: ${diffMins} min. Pontos: ${earnedPts}.`); setCheckinLoading(false); }).catch(e => { showMsg('Erro.', 'error'); setCheckinLoading(false); });
             };
 
             const handleRegisterEvent = async (e) => {
-                e.preventDefault();
-                setCheckinLoading(true); showMsg("Acessando GPS...", "info");
+                e.preventDefault(); setCheckinLoading(true); showMsg("Acessando GPS...", "info");
                 const gps = await getGPS();
-                db.collection("activities").add({
-                    userId: user.dbId, type: 'event', status: 'pending', title: `Evento: ${eventName}`, date: new Date().toISOString(), gps, points: 30
-                }).then(() => { showMsg('Presença em Evento enviada para aprovação!'); setEventName(''); setCheckinLoading(false); })
-                  .catch(e => { showMsg('Erro de conexão.', 'error'); setCheckinLoading(false); });
+                db.collection("activities").add({ userId: user.dbId, type: 'event', status: 'pending', title: `Evento: ${eventName}`, date: new Date().toISOString(), gps, points: 30 })
+                  .then(() => { showMsg('Presença enviada para aprovação do Administrador!'); setEventName(''); setCheckinLoading(false); }).catch(e => { showMsg('Erro.', 'error'); setCheckinLoading(false); });
             };
 
             const handleRegisterBook = (e) => {
                 e.preventDefault();
+                const pagesNum = Number(bookForm.paginas) || 0;
+                const initialPoints = pagesNum > 100 ? 11 : 10;
                 db.collection("activities").add({
-                    userId: user.dbId, type: 'book', status: 'Lendo', title: bookForm.titulo, author: bookForm.autor, year: bookForm.ano, stars: bookForm.avaliacao, date: new Date().toISOString(), points: 10
-                }).then(() => { showMsg(`O livro "${bookForm.titulo}" foi adicionado. (+10 pts)`); setBookForm({ titulo: '', autor: '', ano: '', avaliacao: 5 }); setTab('livros'); });
+                    userId: user.dbId, type: 'book', status: 'Lendo', title: bookForm.titulo, author: bookForm.autor, year: bookForm.ano, stars: bookForm.avaliacao, pages: pagesNum, date: new Date().toISOString(), points: initialPoints
+                }).then(() => { showMsg(`Livro adicionado. (+${initialPoints} pts)`); setBookForm({ titulo: '', autor: '', ano: '', avaliacao: 5, paginas: '' }); setTab('livros'); });
             };
 
             const handleScheduleSummary = (e) => {
                 e.preventDefault();
-                
-                // Trava de Limite: 2 por semana
                 const isThisWeek = (dateStr) => {
                     if(!dateStr) return false;
                     const d = new Date(dateStr); const now = new Date();
@@ -647,13 +552,18 @@
                 };
                 const weekCount = userActs.filter(a => a.type === 'book' && a.status === 'Agendado' && isThisWeek(a.scheduleDate)).length;
                 if(weekCount >= 2) return showMsg("Você já atingiu o limite de 2 agendamentos para esta semana.", "error");
-
                 if(!scheduleData.bookId || !scheduleData.date || !scheduleData.time) return showMsg("Preencha todos os campos.", "error");
 
-                db.collection("activities").doc(scheduleData.bookId).update({
-                    status: 'Agendado', scheduleDate: scheduleData.date, scheduleTime: scheduleData.time
-                }).then(() => { showMsg("Pedido de Agendamento enviado!"); setScheduleData({ bookId: '', date: '', time: '' }); setTab('home'); });
+                db.collection("activities").doc(scheduleData.bookId).update({ status: 'Agendado', scheduleDate: scheduleData.date, scheduleTime: scheduleData.time })
+                  .then(() => { showMsg("Pedido de Agendamento enviado!"); setScheduleData({ bookId: '', date: '', time: '' }); setTab('home'); });
             };
+
+            // Determinar o Premiado do Mês
+            let winnerDetails = null;
+            if (settings.winner && settings.winner.userId) {
+                const wUser = users.find(u => u.dbId === settings.winner.userId);
+                if (wUser) winnerDetails = { ...wUser, prize: settings.winner.prize };
+            }
 
             return (
                 <div className="min-h-screen bg-gray-100 pb-20 font-sans">
@@ -661,16 +571,29 @@
                         <div className="max-w-4xl mx-auto flex justify-between items-center">
                             <div className="flex items-center gap-3">
                                 <img src="WIZARD_Logo_Vermelho_Azul_CMYK.png" alt="Wizard" className="h-8 bg-white p-1 rounded object-contain" onError={e=>e.target.style.display='none'}/>
-                                <div>
-                                    <h1 className="font-black text-sm uppercase tracking-wider">Área do Leitor</h1>
-                                    <p className="text-xs text-brand-yellow font-bold">Prêmio Wizard</p>
-                                </div>
+                                <div><h1 className="font-black text-sm uppercase tracking-wider">Área do Leitor</h1><p className="text-xs text-brand-yellow font-bold">Prêmio Wizard</p></div>
                             </div>
                             <button onClick={() => setView('login')} className="text-sm font-black bg-white bg-opacity-20 hover:bg-red-500 px-4 py-2 rounded-lg transition"><i className="fas fa-sign-out-alt mr-1"></i> Sair</button>
                         </div>
                     </header>
 
                     <main className="max-w-4xl mx-auto mt-6 px-4 space-y-6">
+                        {winnerDetails && (
+                            <div className="bg-gradient-to-r from-yellow-400 to-yellow-600 rounded-3xl p-6 shadow-xl text-white flex flex-col sm:flex-row items-center gap-6 transform hover:scale-105 transition duration-300">
+                                <div className="relative">
+                                    <img src={winnerDetails.foto} className="w-24 h-24 rounded-full border-4 border-white shadow-lg object-cover bg-white" />
+                                    <div className="absolute -bottom-2 -right-2 bg-red-600 text-white w-10 h-10 rounded-full flex items-center justify-center font-black text-xl border-2 border-white shadow-sm"><i className="fas fa-trophy"></i></div>
+                                </div>
+                                <div className="text-center sm:text-left">
+                                    <h3 className="font-black text-2xl uppercase tracking-wider mb-1">Premiado do Mês!</h3>
+                                    <p className="font-bold text-lg text-yellow-100 mb-2">{winnerDetails.nome}</p>
+                                    <div className="bg-black bg-opacity-20 inline-block px-4 py-2 rounded-xl border border-yellow-300 shadow-inner">
+                                        <p className="text-sm font-bold uppercase"><i className="fas fa-gift mr-2"></i>Prêmio: <span className="font-black text-white">{winnerDetails.prize}</span></p>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
                         <div className="bg-white rounded-3xl shadow-xl overflow-hidden border border-gray-200">
                             <div ref={cardRef} className="relative p-6 bg-brand-blue text-white flex flex-col items-center overflow-hidden">
                                 <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-10"></div>
@@ -698,22 +621,25 @@
                             <div className="bg-white rounded-3xl shadow-sm p-6 border border-gray-200">
                                 <h3 className="font-black text-sm text-gray-500 uppercase tracking-widest border-b pb-2 mb-4">Histórico Completo</h3>
                                 <div className="space-y-3">
-                                    {userActs.length === 0 ? <p className="text-gray-400 text-center py-8 font-bold border-2 border-dashed rounded-xl bg-gray-50">Nada registrado ainda.</p> : 
-                                     userActs.sort((a,b) => new Date(b.date || b.startTime || 0) - new Date(a.date || a.startTime || 0)).map(act => (
-                                        <div key={act.dbId} className="flex justify-between items-center p-4 border border-gray-200 rounded-xl bg-gray-50 shadow-sm">
-                                            <div>
-                                                <p className="font-bold text-gray-800 text-sm">{act.title}</p>
-                                                <div className="flex gap-2 mt-2">
-                                                    <span className="text-[10px] font-black uppercase text-gray-500 bg-gray-200 px-2 py-0.5 rounded">{tType(act.type)}</span>
-                                                    <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded border ${(act.status === 'approved' || act.status === 'Resumo Aprovado') ? 'bg-green-100 text-green-700 border-green-200' : act.status === 'Agendado' ? 'bg-orange-100 text-orange-700 border-orange-200' : 'bg-gray-100 text-gray-600 border-gray-200'}`}>{tStatus(act.status)}</span>
+                                    {userActs.length === 0 ? <p className="text-gray-400 text-center py-8 font-bold border-2 border-dashed rounded-xl bg-gray-50">Nada registrado.</p> : 
+                                     userActs.sort((a,b) => new Date(b.date || b.startTime || 0) - new Date(a.date || a.startTime || 0)).map(act => {
+                                        let finalPts = act.points;
+                                        if (act.type === 'book' && act.status !== 'Resumo Aprovado') finalPts = Number(act.pages) > 100 ? 11 : 10;
+                                        return (
+                                            <div key={act.dbId} className="flex justify-between items-center p-4 border border-gray-200 rounded-xl bg-gray-50 shadow-sm">
+                                                <div>
+                                                    <p className="font-bold text-gray-800 text-sm">{act.title}</p>
+                                                    <div className="flex gap-2 mt-2">
+                                                        <span className="text-[10px] font-black uppercase text-gray-500 bg-gray-200 px-2 py-0.5 rounded">{tType(act.type)}</span>
+                                                        <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded border ${(act.status === 'approved' || act.status === 'Resumo Aprovado') ? 'bg-green-100 text-green-700 border-green-200' : act.status === 'Agendado' ? 'bg-orange-100 text-orange-700 border-orange-200' : 'bg-gray-100 text-gray-600 border-gray-200'}`}>{tStatus(act.status)}</span>
+                                                    </div>
+                                                </div>
+                                                <div className={`font-black text-lg ${act.type === 'infraction' && act.points < 0 ? 'text-red-500' : 'text-brand-blue'}`}>
+                                                    {finalPts > 0 ? `+${finalPts}` : finalPts < 0 ? finalPts : '-'}
                                                 </div>
                                             </div>
-                                            <div className={`font-black text-lg ${act.type === 'infraction' && act.points < 0 ? 'text-red-500' : 'text-brand-blue'}`}>
-                                                {act.type === 'book' && act.status !== 'Resumo Aprovado' ? `+10` : 
-                                                 act.points > 0 ? `+${act.points}` : act.points < 0 ? act.points : '-'}
-                                            </div>
-                                        </div>
-                                    ))}
+                                        )
+                                     })}
                                 </div>
                             </div>
                         )}
@@ -723,7 +649,6 @@
                                 <div className="bg-white rounded-3xl shadow-sm p-6 text-center border-t-4 border-green-500">
                                     <h3 className="font-black text-lg text-gray-800 mb-2 uppercase">Biblioteca (Tempo Real)</h3>
                                     <p className="text-xs text-gray-500 mb-6 font-bold">Trava de segurança em 2 horas automáticas.</p>
-                                    
                                     {activeCheckin ? (
                                         <div className="bg-green-50 border border-green-200 p-6 rounded-2xl mb-4">
                                             <i className="fas fa-clock text-4xl text-green-600 mb-2 animate-pulse"></i>
@@ -732,15 +657,14 @@
                                             <button onClick={() => handleStopCheckin(null)} disabled={checkinLoading} className="w-full bg-red-500 text-white font-black py-4 rounded-xl shadow-md uppercase tracking-wider text-sm hover:bg-red-600 transition">Finalizar Leitura</button>
                                         </div>
                                     ) : (
-                                        <button onClick={handleStartCheckin} disabled={checkinLoading} className="w-full bg-green-500 text-white font-black py-5 rounded-xl shadow-md uppercase tracking-wider text-sm hover:bg-green-600 transition flex items-center justify-center gap-2"><i className="fas fa-play"></i> Iniciar Check-in Presencial</button>
+                                        <button onClick={handleStartCheckin} disabled={checkinLoading} className="w-full bg-green-500 text-white font-black py-5 rounded-xl shadow-md uppercase tracking-wider text-sm hover:bg-green-600 transition flex items-center justify-center gap-2"><i className="fas fa-play"></i> Iniciar Check-in</button>
                                     )}
                                 </div>
-
                                 <div className="bg-white rounded-3xl shadow-sm p-6 border-t-4 border-purple-500">
-                                    <h3 className="font-black text-lg text-gray-800 mb-2 uppercase">Presença em Evento Externo</h3>
+                                    <h3 className="font-black text-lg text-gray-800 mb-2 uppercase">Presença em Evento</h3>
                                     <p className="text-xs text-gray-500 mb-4 font-bold">Envia o GPS para o administrador aprovar (30 pts).</p>
                                     <form onSubmit={handleRegisterEvent}>
-                                        <input type="text" value={eventName} onChange={e=>setEventName(e.target.value)} placeholder="Qual o nome do evento?" required className="w-full p-4 border border-gray-200 rounded-xl mb-4 font-bold outline-none focus:border-purple-500 bg-gray-50" />
+                                        <input type="text" value={eventName} onChange={e=>setEventName(e.target.value)} placeholder="Nome do evento..." required className="w-full p-4 border border-gray-200 rounded-xl mb-4 font-bold outline-none focus:border-purple-500 bg-gray-50" />
                                         <button type="submit" disabled={checkinLoading} className="w-full bg-purple-600 text-white font-black py-4 rounded-xl shadow-md uppercase tracking-wider text-sm hover:bg-purple-700 transition flex items-center justify-center gap-2"><i className="fas fa-location-arrow"></i> Enviar Localização Exata</button>
                                     </form>
                                 </div>
@@ -757,10 +681,21 @@
                                             <input type="text" required value={bookForm.autor} onChange={e=>setBookForm({...bookForm, autor: e.target.value})} placeholder="Autor" className="w-full p-3 border border-gray-200 rounded-xl bg-gray-50 font-bold outline-none focus:border-brand-blue" />
                                             <input type="number" required value={bookForm.ano} onChange={e=>setBookForm({...bookForm, ano: e.target.value})} placeholder="Ano" className="w-full p-3 border border-gray-200 rounded-xl bg-gray-50 font-bold outline-none focus:border-brand-blue" />
                                         </div>
-                                        <button type="submit" className="w-full bg-brand-blue text-white font-black py-4 rounded-xl hover:bg-opacity-90 shadow-md uppercase text-sm tracking-wider">SALVAR LIVRO (+10 pts)</button>
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div>
+                                                <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Páginas (>100 dá +1pt)</label>
+                                                <input type="number" required value={bookForm.paginas} onChange={e=>setBookForm({...bookForm, paginas: e.target.value})} placeholder="Qtd. Páginas" className="w-full p-3 border border-gray-200 rounded-xl bg-gray-50 font-bold outline-none focus:border-brand-blue" />
+                                            </div>
+                                            <div>
+                                                <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Avaliação</label>
+                                                <select value={bookForm.avaliacao} onChange={e=>setBookForm({...bookForm, avaliacao: Number(e.target.value)})} className="w-full p-3 border border-gray-200 rounded-xl bg-gray-50 font-bold outline-none focus:border-brand-blue">
+                                                    <option value="5">⭐⭐⭐⭐⭐</option><option value="4">⭐⭐⭐⭐</option><option value="3">⭐⭐⭐</option><option value="2">⭐⭐</option><option value="1">⭐</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <button type="submit" className="w-full bg-brand-blue text-white font-black py-4 rounded-xl hover:bg-opacity-90 shadow-md uppercase text-sm tracking-wider">SALVAR LIVRO (10 a 11 pts)</button>
                                     </form>
                                 </div>
-
                                 <div className="bg-white rounded-3xl shadow-sm p-6 border border-gray-200">
                                     <h3 className="font-black text-sm text-gray-500 uppercase tracking-widest border-b pb-2 mb-4">Minha Estante</h3>
                                     <div className="space-y-3">
@@ -769,7 +704,7 @@
                                             <div key={book.dbId} className="p-4 border border-gray-200 rounded-xl bg-gray-50 shadow-sm flex flex-col sm:flex-row justify-between sm:items-center gap-4">
                                                 <div>
                                                     <h4 className="font-black text-brand-dark">{book.title}</h4>
-                                                    <p className="text-xs font-bold text-gray-500 mb-2">{book.author} | {book.year}</p>
+                                                    <p className="text-xs font-bold text-gray-500 mb-2">{book.author} | {book.pages} págs</p>
                                                     <span className={`text-[10px] font-black px-2 py-1 rounded uppercase border ${(book.status === 'Lido' || book.status === 'Agendado' || book.status === 'Resumo Aprovado' || book.status === 'approved') ? 'bg-green-100 text-green-700 border-green-200' : 'bg-gray-200 text-gray-700 border-gray-300'}`}>{tStatus(book.status)}</span>
                                                 </div>
                                                 {(book.status === 'Lendo' || book.status === 'pending') && (
@@ -789,11 +724,8 @@
                                     <p className="mb-2"><i className="fas fa-info-circle mr-1"></i> Resumo presencial e sem consulta. Limite: 2 por semana.</p>
                                     <p>Terça a Quinta-feira, das 09:00 às 17:30.</p>
                                 </div>
-
                                 {myBooks.filter(b => b.status === 'Lido' || b.status === 'approved').length === 0 ? (
-                                    <div className="text-center font-bold text-gray-400 py-8 bg-gray-50 rounded-xl border border-dashed">
-                                        Nenhum livro aguardando resumo.
-                                    </div>
+                                    <div className="text-center font-bold text-gray-400 py-8 bg-gray-50 rounded-xl border border-dashed">Nenhum livro aguardando resumo.</div>
                                 ) : (
                                     <form onSubmit={handleScheduleSummary} className="space-y-4">
                                         <select required value={scheduleData.bookId} onChange={e=>setScheduleData({...scheduleData, bookId: e.target.value})} className="w-full p-4 border border-gray-200 rounded-xl bg-gray-50 font-bold outline-none text-sm">
@@ -801,14 +733,8 @@
                                             {myBooks.filter(b => b.status === 'Lido' || b.status === 'approved').map(b => <option key={b.dbId} value={b.dbId}>{b.title}</option>)}
                                         </select>
                                         <div className="grid grid-cols-2 gap-4">
-                                            <div>
-                                                <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Data</label>
-                                                <input type="date" required value={scheduleData.date} onChange={e=>setScheduleData({...scheduleData, date: e.target.value})} className="w-full p-3 border border-gray-200 rounded-xl bg-gray-50 font-bold outline-none text-sm" />
-                                            </div>
-                                            <div>
-                                                <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Hora</label>
-                                                <input type="time" min="09:00" max="17:30" required value={scheduleData.time} onChange={e=>setScheduleData({...scheduleData, time: e.target.value})} className="w-full p-3 border border-gray-200 rounded-xl bg-gray-50 font-bold outline-none text-sm" />
-                                            </div>
+                                            <div><label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Data</label><input type="date" required value={scheduleData.date} onChange={e=>setScheduleData({...scheduleData, date: e.target.value})} className="w-full p-3 border border-gray-200 rounded-xl bg-gray-50 font-bold outline-none text-sm" /></div>
+                                            <div><label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Hora</label><input type="time" min="09:00" max="17:30" required value={scheduleData.time} onChange={e=>setScheduleData({...scheduleData, time: e.target.value})} className="w-full p-3 border border-gray-200 rounded-xl bg-gray-50 font-bold outline-none text-sm" /></div>
                                         </div>
                                         <button type="submit" className="w-full bg-orange-500 text-white font-black py-4 rounded-xl hover:bg-orange-600 transition shadow-md uppercase text-sm tracking-wider mt-2">CONFIRMAR HORÁRIO</button>
                                     </form>
@@ -820,11 +746,12 @@
             );
         }
 
-        function AdminDashboard({ setView, users, activities, db }) {
+        function AdminDashboard({ setView, users, activities, db, settings }) {
             const [tab, setTab] = useState('aprovacoes');
             const [selectedMonth, setSelectedMonth] = useState('all');
             const [selectedUser, setSelectedUser] = useState(null);
             const [msg, setMsg] = useState({text:'', type:''});
+            const [winnerForm, setWinnerForm] = useState({ userId: '', prize: '' });
 
             const showMsg = (text, type = 'success') => { setMsg({ text, type }); setTimeout(() => setMsg({ text: '', type: '' }), 4000); };
 
@@ -833,12 +760,11 @@
                 return dateObj.getMonth().toString() === selectedMonth;
             });
 
-            // Ranking Calculado
             const ranking = users.map(u => {
                 const acts = activities.filter(a => a.userId === u.dbId);
                 let pts = 0;
                 acts.forEach(act => {
-                    if (act.type === 'book' && (act.status === 'Lendo' || act.status === 'Lido' || act.status === 'Agendado' || act.status === 'pending')) pts += 10;
+                    if (act.type === 'book' && (act.status === 'Lendo' || act.status === 'Lido' || act.status === 'Agendado' || act.status === 'pending')) pts += (Number(act.pages) > 100 ? 11 : 10);
                     else if (act.status === 'approved' || act.status === 'Resumo Aprovado') pts += (Number(act.points) || 0);
                     else if (act.type === 'infraction') pts += (Number(act.points) || 0);
                 });
@@ -847,20 +773,70 @@
 
             const pending = filteredActivities.filter(a => a.status === 'Agendado' || a.status === 'pending');
 
+            // Exportação Excel Completa em Abas (Múltiplas Planilhas)
             const handleExportExcel = () => {
-                const BOM = "\uFEFF";
-                let csv = BOM + "Leitor;Documento;Atividade;Detalhe;Data;Horario;Duracao_Min;Pontos;Status\n";
-                filteredActivities.forEach(act => {
-                    const u = users.find(usr => usr.dbId === act.userId) || { nome: 'Removido', documento: '-' };
-                    const d1 = act.date ? new Date(act.date).toLocaleDateString('pt-BR') : (act.startTime ? new Date(act.startTime).toLocaleDateString('pt-BR') : (act.scheduleDate ? new Date(act.scheduleDate).toLocaleDateString('pt-BR') : ''));
-                    const d2 = act.time || (act.startTime ? new Date(act.startTime).toLocaleTimeString('pt-BR') : (act.scheduleTime || ''));
-                    const title = act.title ? act.title.replace(/"/g, '""') : '';
-                    csv += `"${u.nome}";"${u.documento}";"${tType(act.type)}";"${title}";"${d1}";"${d2}";"${act.minutes||''}";"${act.points||0}";"${tStatus(act.status)}"\n`;
+                if (typeof XLSX === 'undefined') { showMsg("Biblioteca Excel indisponível. Verifique conexão.", "error"); return; }
+                const wb = XLSX.utils.book_new();
+                
+                // Aba Leitores
+                const leitoresData = ranking.map(u => ({
+                    Nome: u.nome, CPF: u.documento, Registro: u.registro, 
+                    Idade: u.idade, Nascimento: u.nascimento, Endereco: u.endereco, 
+                    Telefone: u.telefone, Responsavel: u.respNome || '-', 
+                    Tel_Responsavel: u.respTel || '-', Pontos_Totais: u.points, 
+                    Inscricao: new Date(u.createdAt).toLocaleDateString('pt-BR')
+                }));
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(leitoresData), "1. Leitores e Pontos");
+
+                // Aba Livros
+                const livrosData = activities.filter(a=>a.type==='book').map(b => {
+                    const usr = users.find(u=> u.dbId === b.userId);
+                    return { 
+                        Leitor: usr ? usr.nome : 'Removido', Registro: usr ? usr.registro : '-',
+                        Titulo: b.title, Autor: b.author, Ano: b.year, Paginas: b.pages,
+                        Status: tStatus(b.status), Data_Registro: new Date(b.date).toLocaleDateString('pt-BR'),
+                        Pontos_Gerados: b.points || (Number(b.pages)>100 ? 11 : 10)
+                    };
                 });
-                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-                const link = document.createElement("a"); link.href = URL.createObjectURL(blob); 
-                link.download = `Relatorio_RedesLiterarias_${new Date().getTime()}.csv`; 
-                link.click();
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(livrosData), "2. Livros Registrados");
+
+                // Aba Checkins
+                const checkinData = activities.filter(a=>a.type==='checkin').map(c => {
+                    const usr = users.find(u=> u.dbId === c.userId);
+                    return {
+                        Leitor: usr ? usr.nome : 'Removido', Registro: usr ? usr.registro : '-',
+                        Data: new Date(c.startTime).toLocaleDateString('pt-BR'),
+                        Entrada: new Date(c.startTime).toLocaleTimeString('pt-BR'),
+                        Saida: c.endTime ? new Date(c.endTime).toLocaleTimeString('pt-BR') : 'Sem Baixa',
+                        Minutos: c.minutes || 0, Pontos_Gerados: c.points || 0
+                    }
+                });
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(checkinData), "3. Check-ins Biblioteca");
+
+                // Aba Eventos
+                const eventoData = activities.filter(a=>a.type==='event').map(e => {
+                    const usr = users.find(u=> u.dbId === e.userId);
+                    return {
+                        Leitor: usr ? usr.nome : 'Removido', Registro: usr ? usr.registro : '-',
+                        Evento: e.title, Data: new Date(e.date).toLocaleDateString('pt-BR'),
+                        Status: tStatus(e.status), GPS_Link: e.gps || '-', Pontos_Gerados: e.points || 30
+                    }
+                });
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(eventoData), "4. Eventos Externos");
+
+                XLSX.writeFile(wb, `Relatorio_RedesLiterarias_${new Date().getTime()}.xlsx`);
+            };
+
+            const toggleRegistration = () => {
+                db.collection("settings").doc("global").update({ isRegistrationOpen: !settings.isRegistrationOpen })
+                  .then(() => showMsg(settings.isRegistrationOpen ? "Inscrições Fechadas!" : "Inscrições Abertas!"));
+            };
+
+            const saveWinner = (e) => {
+                e.preventDefault();
+                db.collection("settings").doc("global").update({ 
+                    winner: { userId: winnerForm.userId, prize: winnerForm.prize, date: new Date().toISOString() } 
+                }).then(() => showMsg("Premiado publicado com sucesso no painel dos alunos!"));
             };
 
             return (
@@ -878,8 +854,9 @@
                     <main className="max-w-6xl mx-auto mt-6 px-4">
                         <div className="flex flex-col sm:flex-row bg-white rounded-xl shadow-sm mb-6 overflow-hidden border border-gray-200">
                             <button onClick={()=>setTab('aprovacoes')} className={`flex-1 py-4 font-black text-[10px] sm:text-xs uppercase transition ${tab==='aprovacoes' ? 'bg-brand-blue text-white':'text-gray-500 hover:bg-gray-50 border-b sm:border-b-0 sm:border-r'}`}>Aprovações ({pending.length})</button>
-                            <button onClick={()=>setTab('leitores')} className={`flex-1 py-4 font-black text-[10px] sm:text-xs uppercase transition ${tab==='leitores' ? 'bg-brand-blue text-white':'text-gray-500 hover:bg-gray-50 border-b sm:border-b-0 sm:border-r'}`}>Gestão Leitores</button>
-                            <button onClick={()=>setTab('ranking')} className={`flex-1 py-4 font-black text-[10px] sm:text-xs uppercase transition ${tab==='ranking' ? 'bg-brand-blue text-white':'text-gray-500 hover:bg-gray-50'}`}>Ranking Oficial</button>
+                            <button onClick={()=>setTab('leitores')} className={`flex-1 py-4 font-black text-[10px] sm:text-xs uppercase transition ${tab==='leitores' ? 'bg-brand-blue text-white':'text-gray-500 hover:bg-gray-50 border-b sm:border-b-0 sm:border-r'}`}>Leitores</button>
+                            <button onClick={()=>setTab('ranking')} className={`flex-1 py-4 font-black text-[10px] sm:text-xs uppercase transition ${tab==='ranking' ? 'bg-brand-blue text-white':'text-gray-500 hover:bg-gray-50 border-b sm:border-b-0 sm:border-r'}`}>Ranking Oficial</button>
+                            <button onClick={()=>setTab('config')} className={`flex-1 py-4 font-black text-[10px] sm:text-xs uppercase transition ${tab==='config' ? 'bg-brand-blue text-white':'text-gray-500 hover:bg-gray-50'}`}><i className="fas fa-cog"></i> Configurações</button>
                         </div>
 
                         <div className="flex justify-between items-center mb-6 gap-2">
@@ -887,12 +864,40 @@
                                 <option value="all">TODOS OS MESES</option>
                                 {[...Array(12)].map((_,i) => <option key={i} value={i}>{new Date(2026, i).toLocaleString('pt-BR', {month:'long'}).toUpperCase()}</option>)}
                             </select>
-                            <button onClick={handleExportExcel} className="bg-green-600 text-white font-black px-4 py-3 rounded-xl shadow-sm hover:bg-green-700 transition text-xs uppercase flex items-center"><i className="fas fa-file-excel sm:mr-2"></i><span className="hidden sm:inline">Baixar Relatório (CSV)</span></button>
+                            <button onClick={handleExportExcel} className="bg-green-600 text-white font-black px-4 py-3 rounded-xl shadow-sm hover:bg-green-700 transition text-xs uppercase flex items-center"><i className="fas fa-file-excel sm:mr-2"></i><span className="hidden sm:inline">Baixar Relatório (Excel)</span></button>
                         </div>
 
                         {msg.text && <div className={`p-4 rounded-xl font-bold mb-6 text-center text-sm shadow-sm border ${msg.type === 'error' ? 'bg-red-50 text-red-700 border-red-200' : 'bg-green-50 text-green-700 border-green-200'}`}>{msg.text}</div>}
 
                         <div className="bg-white rounded-3xl shadow-sm p-6 border border-gray-200">
+                            {tab === 'config' && (
+                                <div className="space-y-8">
+                                    <div className="bg-gray-50 p-6 rounded-2xl border border-gray-200 shadow-sm flex flex-col sm:flex-row justify-between items-center gap-4">
+                                        <div>
+                                            <h3 className="font-black text-xl text-brand-dark mb-1">Controle de Inscrições</h3>
+                                            <p className="text-sm font-bold text-gray-500">Abre ou fecha o formulário de cadastro na tela inicial.</p>
+                                        </div>
+                                        <button onClick={toggleRegistration} className={`px-8 py-4 rounded-xl font-black text-lg uppercase shadow-lg transition transform active:scale-95 ${settings.isRegistrationOpen ? 'bg-red-500 hover:bg-red-600 text-white' : 'bg-green-500 hover:bg-green-600 text-white'}`}>
+                                            {settings.isRegistrationOpen ? 'Desativar Inscrições' : 'Ativar Inscrições'}
+                                        </button>
+                                    </div>
+
+                                    <div className="bg-yellow-50 p-6 rounded-2xl border-2 border-yellow-300 shadow-sm">
+                                        <h3 className="font-black text-xl text-yellow-900 mb-2"><i className="fas fa-trophy mr-2"></i>Premiado(a) do Mês</h3>
+                                        <p className="text-sm font-bold text-yellow-800 mb-6">Escolha o leitor que mais se destacou. Isso vai aparecer na tela de todos os alunos!</p>
+                                        <form onSubmit={saveWinner} className="flex flex-col sm:flex-row gap-4">
+                                            <select required value={winnerForm.userId} onChange={e=>setWinnerForm({...winnerForm, userId: e.target.value})} className="flex-1 p-4 border border-yellow-200 rounded-xl outline-none font-bold bg-white">
+                                                <option value="">Selecione o Leitor Vencedor...</option>
+                                                {users.map(u => <option key={u.dbId} value={u.dbId}>{u.nome} ({u.registro})</option>)}
+                                            </select>
+                                            <input type="text" required placeholder="Qual o Brinde? (Ex: Livro Novo)" value={winnerForm.prize} onChange={e=>setWinnerForm({...winnerForm, prize: e.target.value})} className="flex-1 p-4 border border-yellow-200 rounded-xl outline-none font-bold bg-white" />
+                                            <button type="submit" className="bg-brand-yellow text-brand-dark font-black px-6 py-4 rounded-xl shadow-md hover:bg-yellow-500">Publicar Prêmio</button>
+                                        </form>
+                                        <button onClick={() => db.collection("settings").doc("global").update({ winner: null }).then(()=>showMsg('Premiação removida da tela.'))} className="mt-4 text-xs font-bold text-red-600 underline">Remover premiação atual da tela</button>
+                                    </div>
+                                </div>
+                            )}
+
                             {tab === 'aprovacoes' && (
                                 <div className="space-y-4">
                                     <h2 className="text-lg font-black text-brand-dark mb-4 border-b pb-2">Pendentes de Validação</h2>
@@ -911,7 +916,8 @@
                                                     </div>
                                                 </div>
                                                 <button onClick={() => {
-                                                    const promise = act.type === 'book' ? db.collection("activities").doc(act.dbId).update({ status: 'Resumo Aprovado', points: 60 }) : db.collection("activities").doc(act.dbId).update({ status: 'approved' });
+                                                    const finalPts = (act.type === 'book') ? (Number(act.pages) > 100 ? 61 : 60) : 30;
+                                                    const promise = act.type === 'book' ? db.collection("activities").doc(act.dbId).update({ status: 'Resumo Aprovado', points: finalPts }) : db.collection("activities").doc(act.dbId).update({ status: 'approved' });
                                                     promise.then(() => showMsg('Aprovado com sucesso!'));
                                                 }} className="bg-green-500 text-white font-black py-3 px-6 rounded-xl hover:bg-green-600 shadow-sm text-xs uppercase w-full sm:w-auto"><i className="fas fa-check mr-2"></i> Aprovar</button>
                                             </div>
@@ -953,7 +959,6 @@
                             )}
                         </div>
 
-                        {/* Ficha Completa e Edição do Administrador */}
                         {selectedUser && (
                             <div className="fixed inset-0 bg-brand-dark bg-opacity-90 flex items-center justify-center p-4 z-50">
                                 <div className="bg-gray-100 rounded-2xl w-full max-w-4xl max-h-[95vh] overflow-y-auto relative custom-scrollbar shadow-2xl flex flex-col">
@@ -1001,14 +1006,17 @@
                                             <h3 className="font-black text-[10px] text-gray-500 uppercase tracking-widest mb-3 border-b pb-2">Atividades Geradas (Edição)</h3>
                                             <div className="space-y-3 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
                                                 {activities.filter(a=>a.userId === selectedUser.dbId).length === 0 ? <p className="text-xs text-gray-400 font-bold p-4 bg-white rounded-xl border border-dashed">Sem histórico.</p> :
-                                                 activities.filter(a=>a.userId===selectedUser.dbId).sort((a,b) => new Date(b.date || b.startTime || 0) - new Date(a.date || a.startTime || 0)).map(act => (
+                                                 activities.filter(a=>a.userId===selectedUser.dbId).sort((a,b) => new Date(b.date || b.startTime || 0) - new Date(a.date || a.startTime || 0)).map(act => {
+                                                    let actPts = act.points || 0;
+                                                    if (act.type === 'book' && act.status !== 'Resumo Aprovado') actPts = Number(act.pages) > 100 ? 11 : 10;
+                                                    return (
                                                     <div key={act.dbId} className="p-4 bg-white border border-gray-200 rounded-xl shadow-sm relative">
                                                         <button onClick={() => { if(window.confirm('Certeza que deseja excluir essa atividade e seus pontos?')) db.collection("activities").doc(act.dbId).delete().then(()=>showMsg('Excluído.')); }} className="absolute top-4 right-4 text-red-400 hover:text-red-600"><i className="fas fa-trash-alt"></i></button>
                                                         <p className="font-black text-sm text-brand-dark w-11/12">{act.title}</p>
                                                         <div className="flex flex-wrap gap-2 mt-2 mb-3">
                                                             <span className="text-[9px] font-black uppercase bg-gray-100 text-gray-600 px-2 py-0.5 rounded border">{tType(act.type)}</span>
                                                             <span className="text-[9px] font-black uppercase text-gray-600 bg-white px-2 py-0.5 rounded border">{tStatus(act.status)}</span>
-                                                            <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded border ${act.points < 0 ? 'bg-red-100 text-red-700' : 'bg-blue-50 text-blue-800'}`}>PONTOS: {act.points || (act.type==='book' && act.status!=='Resumo Aprovado'?10:0)}</span>
+                                                            <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded border ${actPts < 0 ? 'bg-red-100 text-red-700' : 'bg-blue-50 text-blue-800'}`}>PONTOS: {actPts}</span>
                                                         </div>
                                                         <div className="text-[10px] text-gray-500 bg-gray-50 p-3 rounded-lg border border-gray-100 font-bold font-mono">
                                                             <p><i className="fas fa-calendar mr-1"></i> Data Ref: {act.date ? new Date(act.date).toLocaleString('pt-BR') : (act.startTime ? new Date(act.startTime).toLocaleString('pt-BR') : (act.scheduleDate ? `${new Date(act.scheduleDate).toLocaleDateString()} ${act.scheduleTime}` : '---'))}</p>
@@ -1016,7 +1024,7 @@
                                                             {act.minutes && <p className="text-brand-blue mt-1"><i className="fas fa-hourglass-half mr-1"></i> Duração: {act.minutes} Minutos</p>}
                                                         </div>
                                                     </div>
-                                                ))}
+                                                )})}
                                             </div>
                                         </div>
                                     </div>
