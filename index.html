@@ -64,6 +64,8 @@
 
     <script type="text/babel" data-presets="react">
         const { useState, useEffect, useRef } = React;
+        const PUBLIC_ACCESS_DEADLINE = Date.parse('2026-12-18T20:00:00-03:00');
+        const isPublicAccessOpen = () => Date.now() < PUBLIC_ACCESS_DEADLINE;
 
         const firebaseConfig = {
             apiKey: "AIzaSyBjGF-lwJt1Lk7zlEZou42zQRiUOfPlh24",
@@ -193,8 +195,21 @@
             const [users, setUsers] = useState([]);
             const [activities, setActivities] = useState([]);
             const [settings, setSettings] = useState({ isRegistrationOpen: true, winner: null });
+            const [publicAccessOpen, setPublicAccessOpen] = useState(isPublicAccessOpen);
             const [loading, setLoading] = useState(true);
             const [dbError, setDbError] = useState(false);
+
+            useEffect(() => {
+                const updateAccess = () => setPublicAccessOpen(isPublicAccessOpen());
+                const timeout = window.setTimeout(updateAccess, Math.max(0, PUBLIC_ACCESS_DEADLINE - Date.now()));
+                window.addEventListener('focus', updateAccess);
+                document.addEventListener('visibilitychange', updateAccess);
+                return () => {
+                    window.clearTimeout(timeout);
+                    window.removeEventListener('focus', updateAccess);
+                    document.removeEventListener('visibilitychange', updateAccess);
+                };
+            }, []);
 
             useEffect(() => {
                 if (firebaseInitError || !db) { setDbError(true); setLoading(false); return; }
@@ -237,7 +252,7 @@
                 </div>
             );
 
-            if (view === 'login') return <LoginScreen setView={setView} users={users} setCurrentUser={setCurrentUser} settings={settings} />;
+            if (view === 'login' || (!publicAccessOpen && view !== 'admin')) return <LoginScreen setView={setView} users={users} setCurrentUser={setCurrentUser} settings={settings} publicAccessOpen={publicAccessOpen} />;
             if (view === 'register') return <RegisterScreen setView={setView} db={db} settings={settings} />;
             if (view === 'user') return <UserDashboard user={currentUser} setView={setView} activities={activities} db={db} settings={settings} users={users} />;
             if (view === 'admin') return <AdminDashboard setView={setView} users={users} activities={activities} db={db} settings={settings} />;
@@ -245,15 +260,23 @@
             return <div>Erro de Rota</div>;
         }
 
-        function LoginScreen({ setView, users, setCurrentUser, settings }) {
-            const [mode, setMode] = useState('user');
+        function LoginScreen({ setView, users, setCurrentUser, settings, publicAccessOpen }) {
+            const [mode, setMode] = useState(publicAccessOpen ? 'user' : 'admin');
             const [loginData, setLoginData] = useState('');
             const [email, setEmail] = useState('');
             const [password, setPassword] = useState('');
             const [msg, setMsg] = useState('');
 
+            useEffect(() => {
+                if (!publicAccessOpen) setMode('admin');
+            }, [publicAccessOpen]);
+
             const handleLogin = (e) => {
                 e.preventDefault(); setMsg('');
+                if (!publicAccessOpen && mode !== 'admin') {
+                    setMode('admin');
+                    return;
+                }
                 if (mode === 'admin') {
                     if (email === 'bibliotecaderemanso@gmail.com' && password === 'Rso.redes.2026#') setView('admin');
                     else setMsg('Credenciais de administrador incorretas.');
@@ -282,7 +305,7 @@
                         </div>
                         
                         <div className="flex border-t border-b border-gray-200 bg-gray-50">
-                            <button className={`flex-1 py-4 font-black text-sm transition ${mode === 'user' ? 'text-brand-blue border-b-4 border-brand-blue bg-white' : 'text-gray-400'}`} onClick={() => { setMode('user'); setMsg(''); }}>LEITOR</button>
+                            {publicAccessOpen && <button className={`flex-1 py-4 font-black text-sm transition ${mode === 'user' ? 'text-brand-blue border-b-4 border-brand-blue bg-white' : 'text-gray-400'}`} onClick={() => { setMode('user'); setMsg(''); }}>LEITOR</button>}
                             <button className={`flex-1 py-4 font-black text-sm transition ${mode === 'admin' ? 'text-brand-blue border-b-4 border-brand-blue bg-white' : 'text-gray-400'}`} onClick={() => { setMode('admin'); setMsg(''); }}>ADMIN</button>
                         </div>
 
@@ -312,7 +335,7 @@
                                 </button>
                             </form>
 
-                            {mode === 'user' && (
+                            {publicAccessOpen && mode === 'user' && (
                                 <div className="mt-8 text-center border-t border-gray-200 pt-6">
                                     {settings.isRegistrationOpen ? (
                                         <>
@@ -379,6 +402,7 @@
 
             const handleSubmit = (e) => {
                 e.preventDefault(); setMsg('');
+                if (!isPublicAccessOpen()) return;
                 const parts = form.nascimento.split('-');
                 if(parts.length !== 3) return setMsg('Formato de data inválido.');
                 const nasc = new Date(parts[0], parts[1]-1, parts[2]); const today = new Date();
@@ -508,14 +532,16 @@
             };
 
             const handleStartCheckin = async () => {
+                if (!isPublicAccessOpen()) return;
                 setCheckinLoading(true); showMsg("Acessando GPS...", "info");
                 const gps = await getGPS();
+                if (!isPublicAccessOpen()) { setCheckinLoading(false); return; }
                 db.collection("activities").add({ userId: user.dbId, type: 'checkin', status: 'Lendo na Biblioteca', startTime: new Date().toISOString(), title: 'Leitura Presencial', gps })
                   .then(() => { showMsg('Check-in realizado! Limite max: 2 horas.'); setCheckinLoading(false); }).catch(e => { showMsg('Erro.', 'error'); setCheckinLoading(false); });
             };
 
             const handleStopCheckin = (forcedMins = null) => {
-                if (!activeCheckin) return;
+                if (!activeCheckin || !isPublicAccessOpen()) return;
                 setCheckinLoading(true);
                 const start = new Date(activeCheckin.startTime); const end = new Date();
                 const diffMins = forcedMins !== null ? forcedMins : Math.min(120, Math.floor((end - start) / 60000));
@@ -526,23 +552,29 @@
             };
 
             const handleRegisterEvent = async (e) => {
-                e.preventDefault(); setCheckinLoading(true); showMsg("Acessando GPS...", "info");
+                e.preventDefault();
+                if (!isPublicAccessOpen()) return;
+                setCheckinLoading(true); showMsg("Acessando GPS...", "info");
                 const gps = await getGPS();
+                if (!isPublicAccessOpen()) { setCheckinLoading(false); return; }
                 db.collection("activities").add({ userId: user.dbId, type: 'event', status: 'pending', title: `Evento: ${eventName}`, date: new Date().toISOString(), gps, points: 30 })
                   .then(() => { showMsg('Presença enviada para aprovação do Administrador!'); setEventName(''); setCheckinLoading(false); }).catch(e => { showMsg('Erro.', 'error'); setCheckinLoading(false); });
             };
 
             const handleRegisterBook = (e) => {
                 e.preventDefault();
+                if (!isPublicAccessOpen()) return;
                 const pagesNum = Number(bookForm.paginas) || 0;
                 const initialPoints = pagesNum > 100 ? 11 : 10;
                 db.collection("activities").add({
                     userId: user.dbId, type: 'book', status: 'Lendo', title: bookForm.titulo, author: bookForm.autor, year: bookForm.ano, stars: bookForm.avaliacao, pages: pagesNum, date: new Date().toISOString(), points: initialPoints
-                }).then(() => { showMsg(`Livro adicionado. (+${initialPoints} pts)`); setBookForm({ titulo: '', autor: '', ano: '', avaliacao: 5, paginas: '' }); setTab('livros'); });
+                }).then(() => { showMsg(`Livro adicionado. (+${initialPoints} pts)`); setBookForm({ titulo: '', autor: '', ano: '', avaliacao: 5, paginas: '' }); setTab('livros'); })
+                  .catch(err => { console.error("Erro ao registrar livro:", err); showMsg("Não foi possível registrar o livro. Tente novamente e informe o administrador se persistir.", "error"); });
             };
 
             const handleScheduleSummary = (e) => {
                 e.preventDefault();
+                if (!isPublicAccessOpen()) return;
                 const isThisWeek = (dateStr) => {
                     if(!dateStr) return false;
                     const d = new Date(dateStr); const now = new Date();
@@ -823,6 +855,32 @@
                     }
                 });
                 XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(eventoData), "4. Eventos Externos");
+
+                // Aba completa para preservar todos os tipos e campos de atividade.
+                const atividadesCompletasData = activities.map(act => {
+                    const usr = users.find(u => u.dbId === act.userId);
+                    return {
+                        Leitor: usr ? usr.nome : 'Removido',
+                        Registro: usr ? usr.registro : '-',
+                        Tipo: tType(act.type),
+                        Titulo: act.title || '-',
+                        Descricao: act.description || act.reason || '-',
+                        Autor: act.author || '-',
+                        Ano: act.year || '-',
+                        Paginas: act.pages || '-',
+                        Avaliacao: act.stars || '-',
+                        Status: tStatus(act.status),
+                        Data: act.date ? new Date(act.date).toLocaleString('pt-BR') : '-',
+                        Agendamento: act.scheduleDate || '-',
+                        Horario: act.scheduleTime || '-',
+                        Inicio: act.startTime ? new Date(act.startTime).toLocaleString('pt-BR') : '-',
+                        Fim: act.endTime ? new Date(act.endTime).toLocaleString('pt-BR') : '-',
+                        Minutos: act.minutes || 0,
+                        Pontos: act.points || 0,
+                        GPS_Link: act.gps || '-'
+                    };
+                });
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(atividadesCompletasData), "5. Atividades Completas");
 
                 XLSX.writeFile(wb, `Relatorio_RedesLiterarias_${new Date().getTime()}.xlsx`);
             };
